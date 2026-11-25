@@ -15,6 +15,78 @@ __device__ int3 tensorRowComps(int row) {
   return int3{tensorComp(row, 0), tensorComp(row, 1), tensorComp(row, 2)};
 }
 
+// todo: check formulas and BC
+__global__ void k_StaggeredInternalBodyForce(CuField fField,
+                                             const CuField stressTensor,
+                                             const CuBoundaryTraction traction,
+                                             const real3 w,  // 1 / cellsize
+                                             const Grid mastergrid) {
+  const int idx = blockIdx.x * blockDim.x + threadIdx.x;
+  const CuSystem system = fField.system;
+  const Grid grid = system.grid;
+
+  // When outside the geometry, set to zero and return early
+  if (!system.inGeometry(idx)) {
+    if (grid.cellInGrid(idx)) {
+      fField.setVectorInCell(idx, real3{0, 0, 0});
+    }
+    return;
+  }
+
+  // array instead of real3 to get indexing [i]
+  const real ws[3] = {w.x, w.y, w.z};
+  const int2 im1_arr[3] = {int3{-1, 0, 0}, int3{0, -1, 0}};
+  const int2 ip1_arr[3] = {int3{1, 0, 0}, int3{0, 1, 0}};
+  const int2 coo = grid.index2coord(idx);
+
+  real3 f = {0, 0, 0};  // elastic force vector
+  for (int i = 0; i < 2; i++) {
+    int3 stressRow = tensorRowComps(i);
+    for (int j = 0; j < 2; j++) {
+      // translate in direction j
+      int3 jm1 = im1_arr[j];  // transl in direction -i
+      int3 jp1 = ip1_arr[j];  // transl in direction +i
+
+      int3 coo_jm1 = mastergrid.wrap(coo + jm1);
+      int3 coo_jp1 = mastergrid.wrap(coo + jp1);
+
+      bool jm1_inGeo = system.inGeometry(coo_jm1);
+      bool jp1_inGeo = system.inGeometry(coo_jp1);
+
+      if (i == j) {
+        if (!jm1_inGeo) {  // left boundary
+          f[i] += 2 * ws[i] *
+                  (stressTensor.vectorAt(coo, stressRow)[i] +
+                   traction.getSide(i, -1).vectorAt(idx)[i]);  // -- = +
+        } else if (!jp1_inGeo) {                               // right boundary
+          f[i] += 2 * ws[i] *
+                  (traction.getSide(i, 1).vectorAt(idx)[i] -
+                   stressTensor.vectorAt(coo_jm1, stressRow)[i]);
+        } else {
+          // 111, ε ~ h^2
+          f[i] += ws[i] * (stressTensor.vectorAt(coo, stressRow)[i] -
+                           stressTensor.vectorAt(coo_im1, stressRow)[i]);
+        }
+      } else {
+        if (!jp1_inGeo) {
+          // Nothing at i+1 means we are *already* outside the magnet
+          f[i] = 0.;
+          f[2] = 0;
+          break;
+        } else {
+          // 111, ε ~ h^2
+          f[i] += ws[j] * (stressTensor.vectorAt(coo_jp1, stressRow)[j] -
+                           stressTensor.vectorAt(coo, stressRow)[j]);
+
+          f[2] += ws[2] * (stressTensor.vectorAt(coo_jp1, stressRow)[2] -
+                           stressTensor.vectorAt(coo, stressRow)[2]);
+        }
+      }
+    }
+  }
+  fField.setVectorInCell(idx, f);
+}
+
 /**
  * Numerical divergence of stress with central five-point stencil in bulk
  * material. Lower order accuracy (three-point stencil) central difference is

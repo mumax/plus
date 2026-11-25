@@ -4,9 +4,77 @@
 #include "magnet.hpp"
 #include "straintensor.hpp"
 #include "stresstensor.hpp"
+#include "traction.hpp"
 
 // --------------------------------------------------
 // Elastic Stress Tensor
+
+// Are these BC correct?
+// todo: how to determine inside and outside in the staggered grid?
+// todo: aka change the inGeometry things to something relevant.
+__global__ void k_2DStaggeredElasticStress(CuField stressTensor,
+                                           const CuField strain,
+                                           const CuParameter C11,
+                                           const CuParameter C12,
+                                           const CuParameter C44) {
+  const int idx = blockIdx.x * blockDim.x + threadIdx.x;
+  const CuSystem system = stressTensor.system;
+
+  // When outside the geometry, set to zero and return early
+  if (!system.inGeometry(idx)) {
+    if (system.grid.cellInGrid(idx)) {
+      for (int i = 0; i < stressTensor.ncomp; i++)
+        stressTensor.setValueInCell(idx, i, 0);
+    }
+    return;
+  }
+
+  // BC at shear strains
+  const int3 im1_arr[3] = {int3{-1, 0, 0}, int3{0, -1, 0}, int3{0, 0, -1}};
+  const int3 ip1_arr[3] = {int3{1, 0, 0}, int3{0, 1, 0}, int3{0, 0, 1}};
+  const int3 coo = grid.index2coord(idx);
+  real3 sigma_BC[3] = {0, 0, 0}  // sigma_xy, sigma_xz, sigma_yz
+  bool3 sigma_BCTrue[3] = {false, false, false} for (int i = 0; i < 2; i++) {
+    int3 ip1 = ip1_arr[i];  // transl in direction +i
+    int3 im1 = im1_arr[i];  // transl in direction -i
+    int3 coo_ip1 = mastergrid.wrap(coo + ip1);
+    int3 coo_im1 = mastergrid.wrap(coo + im1);
+
+    if (!system.inGeometry(coo_ip1)) {
+      sigma_BC[i + 1] = traction.getSide(i, 1).vectorAt(idx)[2];
+      sigma_BC[0] += traction.getSide(i, 1).vectorAt(idx)[1 - i];
+      sigma_BCTrue[0] = true;
+      sigma_BCTrue[i + 1] = true;
+    } else if (!system.inGeometry(coo_im1)) {
+      sigma_BC[i + 1] = -traction.getSide(i, -1).vectorAt(idx)[2];
+      sigma_BC[0] -= traction.getSide(i, 1).vectorAt(idx)[1 - i];
+      sigma_BCTrue[0] = true;
+      sigma_BCTrue[i + 1] = true;
+    }
+  }
+
+  int ip1, ip2;
+  for (int i = 0; i < 3; i++) {
+    ip1 = i + 1;
+    ip2 = i + 2;
+    if (ip1 >= 3)
+      ip1 -= 3;
+    if (ip2 >= 3)
+      ip2 -= 3;
+
+    stressTensor.setValueInCell(idx, i,
+                                C11.valueAt(idx) * strain.valueAt(idx, i) +
+                                    C12.valueAt(idx) * strain.valueAt(idx, ip1) +
+                                    C12.valueAt(idx) * strain.valueAt(idx, ip2));
+
+    if (sigma_BCTrue[i]) {
+      stressTensor.setValueInCell(idx, i + 3, sigma_BC[i]);
+    } else {
+      stressTensor.setValueInCell(idx, i + 3,
+                                  2 * C44.valueAt(idx) * strain.valueAt(idx, i + 3));
+    }
+  }
+}
 
 __global__ void k_elasticStress(CuField stressTensor,
                                 const CuField strain,
