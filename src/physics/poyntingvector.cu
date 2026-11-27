@@ -38,7 +38,7 @@ Field evalPoyntingVector(const Magnet* magnet) {
 
   int ncells = poyntingField.grid().ncells();
   Field stress = evalStressTensor(magnet);
-  CuField velocity = magnet->elasticVelocity()->field().cu();
+  CuField velocity = magnet->staggeredVelocity()->field().cu();
 
   cudaLaunch(ncells, k_poyntingVector, poyntingField.cu(), stress.cu(), velocity);
   return poyntingField;

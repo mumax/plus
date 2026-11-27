@@ -65,9 +65,13 @@ class Magnet {
   std::map<const Magnet*, StrayField*> strayFields_;
 
   // these take a lot of memory. Don't initialize unless wanted!
-  std::unique_ptr<Variable> elasticDisplacement_;
-  std::unique_ptr<Variable> elasticVelocity_;
+  std::unique_ptr<Variable> staggeredDisplacement_;
+  std::unique_ptr<Variable> staggeredVelocity_;
   bool enableElastodynamics_;
+  std::shared_ptr<System> staggeredSystem_;
+
+  // TODO: is this the best place?
+  Grid getStaggeredGrid() const;
 
  public:
   bool enableAsStrayFieldSource;
@@ -76,8 +80,10 @@ class Magnet {
   void setEnableElastodynamics(bool);
 
   // Elasticity
-  const Variable* elasticDisplacement() const;
-  const Variable* elasticVelocity() const;
+  // TODO: write comment
+  const Variable* staggeredDisplacement() const;
+  const Variable* staggeredVelocity() const;
+  std::shared_ptr<const System> staggeredSystem() const;
 
   VectorParameter externalBodyForce;  // Externally applied force density
   VectorParameter rigidNormStrain;

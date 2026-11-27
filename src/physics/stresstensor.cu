@@ -1,3 +1,4 @@
+// todo: 1D and 3D
 #include "cudalaunch.hpp"
 #include "elastodynamics.hpp"
 #include "field.hpp"
@@ -10,15 +11,17 @@
 // Elastic Stress Tensor
 
 // Are these BC correct?
-// todo: how to determine inside and outside in the staggered grid?
-// todo: aka change the inGeometry things to something relevant.
+// All cell indices are taken in the staggered grid, not the actual grid.
 __global__ void k_2DStaggeredElasticStress(CuField stressTensor,
                                            const CuField strain,
+                                           const CuBoundaryTraction traction,
                                            const CuParameter C11,
                                            const CuParameter C12,
-                                           const CuParameter C44) {
+                                           const CuParameter C44,
+                                           const Grid mastergrid) {
   const int idx = blockIdx.x * blockDim.x + threadIdx.x;
   const CuSystem system = stressTensor.system;
+  const Grid grid = system.grid;
 
   // When outside the geometry, set to zero and return early
   if (!system.inGeometry(idx)) {
@@ -33,21 +36,22 @@ __global__ void k_2DStaggeredElasticStress(CuField stressTensor,
   const int3 im1_arr[3] = {int3{-1, 0, 0}, int3{0, -1, 0}, int3{0, 0, -1}};
   const int3 ip1_arr[3] = {int3{1, 0, 0}, int3{0, 1, 0}, int3{0, 0, 1}};
   const int3 coo = grid.index2coord(idx);
-  real3 sigma_BC[3] = {0, 0, 0}  // sigma_xy, sigma_xz, sigma_yz
-  bool3 sigma_BCTrue[3] = {false, false, false} for (int i = 0; i < 2; i++) {
+  real sigma_BC[3] = {0, 0, 0};  // sigma_xy, sigma_xz, sigma_yz
+  bool sigma_BCTrue[3] = {false, false, false};
+  for (int i = 0; i < 2; i++) {
     int3 ip1 = ip1_arr[i];  // transl in direction +i
     int3 im1 = im1_arr[i];  // transl in direction -i
     int3 coo_ip1 = mastergrid.wrap(coo + ip1);
     int3 coo_im1 = mastergrid.wrap(coo + im1);
 
     if (!system.inGeometry(coo_ip1)) {
-      sigma_BC[i + 1] = traction.getSide(i, 1).vectorAt(idx)[2];
-      sigma_BC[0] += traction.getSide(i, 1).vectorAt(idx)[1 - i];
+      sigma_BC[i + 1] = traction.getSide(i, 1).valueAt(idx, 2);
+      sigma_BC[0] += traction.getSide(i, 1).valueAt(idx, 1 - i);
       sigma_BCTrue[0] = true;
       sigma_BCTrue[i + 1] = true;
     } else if (!system.inGeometry(coo_im1)) {
-      sigma_BC[i + 1] = -traction.getSide(i, -1).vectorAt(idx)[2];
-      sigma_BC[0] -= traction.getSide(i, 1).vectorAt(idx)[1 - i];
+      sigma_BC[i + 1] = -traction.getSide(i, -1).valueAt(idx, 2);
+      sigma_BC[0] -= traction.getSide(i, 1).valueAt(idx, 1 - i);
       sigma_BCTrue[0] = true;
       sigma_BCTrue[i + 1] = true;
     }
@@ -76,45 +80,8 @@ __global__ void k_2DStaggeredElasticStress(CuField stressTensor,
   }
 }
 
-__global__ void k_elasticStress(CuField stressTensor,
-                                const CuField strain,
-                                const CuParameter C11,
-                                const CuParameter C12,
-                                const CuParameter C44) {
-  const int idx = blockIdx.x * blockDim.x + threadIdx.x;
-  const CuSystem system = stressTensor.system;
-
-  // When outside the geometry, set to zero and return early
-  if (!system.inGeometry(idx)) {
-    if (system.grid.cellInGrid(idx)) {
-      for (int i = 0; i < stressTensor.ncomp; i++)
-        stressTensor.setValueInCell(idx, i, 0);
-    }
-    return;
-  }
-
-  int ip1, ip2;
-  for (int i = 0; i < 3; i++) {
-    ip1 = i + 1;
-    ip2 = i + 2;
-    if (ip1 >= 3)
-      ip1 -= 3;
-    if (ip2 >= 3)
-      ip2 -= 3;
-
-    stressTensor.setValueInCell(idx, i,
-                                C11.valueAt(idx) * strain.valueAt(idx, i) +
-                                    C12.valueAt(idx) * strain.valueAt(idx, ip1) +
-                                    C12.valueAt(idx) * strain.valueAt(idx, ip2));
-
-    // factor two because we use real strain, not engineering strain
-    stressTensor.setValueInCell(idx, i + 3,
-                                2 * C44.valueAt(idx) * strain.valueAt(idx, i + 3));
-  }
-}
-
 Field evalElasticStress(const Magnet* magnet, const Field* inputStrain) {
-  Field stressTensor(magnet->system(), 6);
+  Field stressTensor(magnet->staggeredSystem(), 6);
   if (elasticityAssuredZero(magnet)) {
     stressTensor.makeZero();
     return stressTensor;
@@ -124,10 +91,13 @@ Field evalElasticStress(const Magnet* magnet, const Field* inputStrain) {
   CuParameter C11 = magnet->C11.cu();
   CuParameter C12 = magnet->C12.cu();
   CuParameter C44 = magnet->C44.cu();
+  CuBoundaryTraction traction = magnet->boundaryTraction.cu();
+  Grid mastergrid = magnet->world()->mastergrid();
 
   Field strain = inputStrain ? *inputStrain : evalStrainTensor(magnet);
 
-  cudaLaunch(ncells, k_elasticStress, stressTensor.cu(), strain.cu(), C11, C12, C44);
+  cudaLaunch(ncells, k_2DStaggeredElasticStress, stressTensor.cu(), strain.cu(),
+             traction, C11, C12, C44, mastergrid);
   return stressTensor;
 }
 
@@ -169,8 +139,9 @@ __global__ void k_multiplyParameterField(CuField y,
   }
 }
 
+// todo: check this to be sure
 Field evalViscousStress(const Magnet* magnet) {
-  Field stressTensor(magnet->system(), 6);
+  Field stressTensor(magnet->staggeredSystem(), 6);
   if (viscousDampingAssuredZero(magnet)) {
     stressTensor.makeZero();
     return stressTensor;
@@ -184,10 +155,12 @@ Field evalViscousStress(const Magnet* magnet) {
     CuParameter eta11 = magnet->eta11.cu();
     CuParameter eta12 = magnet->eta12.cu();
     CuParameter eta44 = magnet->eta44.cu();
+    CuBoundaryTraction traction = magnet->boundaryTraction.cu();
+    Grid mastergrid = magnet->world()->mastergrid();
 
     // same mathematics
-    cudaLaunch(ncells, k_elasticStress, stressTensor.cu(), strainRate.cu(), eta11,
-               eta12, eta44);
+    cudaLaunch(ncells, k_2DStaggeredElasticStress, stressTensor.cu(), strainRate.cu(),
+               traction, eta11, eta12, eta44, mastergrid);
 
   } else {  // or use stiffness tensor multiplied by rayleigh damping stiffness
             // coefficient
@@ -195,9 +168,12 @@ Field evalViscousStress(const Magnet* magnet) {
     CuParameter C12 = magnet->C12.cu();
     CuParameter C44 = magnet->C44.cu();
     CuField stressCu = stressTensor.cu();
+    CuBoundaryTraction traction = magnet->boundaryTraction.cu();
+    Grid mastergrid = magnet->world()->mastergrid();
 
     // same mathematics
-    cudaLaunch(ncells, k_elasticStress, stressCu, strainRate.cu(), C11, C12, C44);
+    cudaLaunch(ncells, k_2DStaggeredElasticStress, stressCu, strainRate.cu(), traction,
+               C11, C12, C44, mastergrid);
 
     // use linearity, multiply at the end
     CuParameter coeff = magnet->stiffnessDamping.cu();

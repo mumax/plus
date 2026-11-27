@@ -70,25 +70,26 @@ __global__ void k_divideByParam(CuField field, const CuParameter param) {
   }
 }
 
-Field evalElasticAcceleration(const Magnet* magnet) {
+Field evalStaggeredAcceleration(const Magnet* magnet) {
   Field aField = evalEffectiveBodyForce(magnet) + evalElasticDamping(magnet);
 
   // divide by rho if possible
+  // TODO: support non-uniform rho for staggered grids somehow
   if (!magnet->rho.assuredZero())
     cudaLaunch(aField.grid().ncells(), k_divideByParam, aField.cu(), magnet->rho.cu());
 
   return aField;
 }
 
-M_FieldQuantity elasticAccelerationQuantity(const Magnet* magnet) {
-  return M_FieldQuantity(magnet, evalElasticAcceleration, 3, "elastic_acceleration",
+M_FieldQuantity staggeredAccelerationQuantity(const Magnet* magnet) {
+  return M_FieldQuantity(magnet, evalStaggeredAcceleration, 3, "staggered_acceleration",
                          "m/s2");
 }
 
 // ========== Elastic Velocity Quantity ==========
 
-M_FieldQuantity elasticVelocityQuantity(const Magnet* magnet) {
+M_FieldQuantity staggeredVelocityQuantity(const Magnet* magnet) {
   return M_FieldQuantity(
-      magnet, [](const Magnet* magnet) { return magnet->elasticVelocity()->eval(); }, 3,
-      "elastic_velocity", "m/s");
+      magnet, [](const Magnet* magnet) { return magnet->staggeredVelocity()->eval(); },
+      3, "staggered_velocity", "m/s");
 }

@@ -194,22 +194,47 @@ void Magnet::removeStrayField(const Magnet* magnet) {
   }
 }
 
-const Variable* Magnet::elasticDisplacement() const {
+std::shared_ptr<const System> Magnet::staggeredSystem() const {
+  // TODO: what if a FieldQuantity asks for a staggered system before enabled?
   if (!this->enableElastodynamics()) {
     throw std::domain_error(
-        "elasticDisplacement Variable does not exist yet. "
-        "Enable elastodynamics first.");
+        "staggeredSystem does not exist yet. Enable elastodynamics first.");
   }
-  return elasticDisplacement_.get();
+  return staggeredSystem_;
 }
 
-const Variable* Magnet::elasticVelocity() const {
+const Variable* Magnet::staggeredDisplacement() const {
   if (!this->enableElastodynamics()) {
     throw std::domain_error(
-        "elasticVelocity Variable does not exist yet. "
+        "staggeredDisplacement Variable does not exist yet. "
         "Enable elastodynamics first.");
   }
-  return elasticVelocity_.get();
+  return staggeredDisplacement_.get();
+}
+
+const Variable* Magnet::staggeredVelocity() const {
+  if (!this->enableElastodynamics()) {
+    throw std::domain_error(
+        "staggeredVelocity Variable does not exist yet. "
+        "Enable elastodynamics first.");
+  }
+  return staggeredVelocity_.get();
+}
+
+Grid Magnet::getStaggeredGrid() const {
+  Grid centeredGrid = grid();
+  int3 origin = centeredGrid.origin();  // share origin
+  int3 size = centeredGrid.size();
+
+  // expand size to store right/top/back boundary
+  if (size.x > 1)
+    size.x += 1;
+  if (size.y > 1)
+    size.y += 1;
+  if (size.z > 1)
+    size.z += 1;
+
+  return Grid(size, origin);
 }
 
 void Magnet::setEnableElastodynamics(bool value) {
@@ -234,16 +259,22 @@ void Magnet::setEnableElastodynamics(bool value) {
 
     if (value) {
       // properly initialize Variables now
-      elasticDisplacement_ = std::make_unique<Variable>(
-          system(), 3, name() + ":elastic_displacement", "m");
-      elasticDisplacement_->set(real3{0, 0, 0});
-      elasticVelocity_ =
-          std::make_unique<Variable>(system(), 3, name() + ":elastic_velocity", "m/s");
-      elasticVelocity_->set(real3{0, 0, 0});
+
+      // TODO: handle geometry and regions
+      staggeredSystem_ = std::make_shared<System>(world(), getStaggeredGrid());
+
+      staggeredDisplacement_ = std::make_unique<Variable>(
+          staggeredSystem(), 3, name() + ":staggered_displacement", "m");
+      staggeredDisplacement_->set(real3{0, 0, 0});
+
+      staggeredVelocity_ = std::make_unique<Variable>(
+          staggeredSystem(), 3, name() + ":staggered_velocity", "m/s");
+      staggeredVelocity_->set(real3{0, 0, 0});
     } else {
       // free memory of unnecessary Variables
-      elasticDisplacement_.reset();
-      elasticVelocity_.reset();
+      staggeredDisplacement_.reset();
+      staggeredVelocity_.reset();
+      staggeredSystem_.reset();  // TODO: what if a FieldQuantity is holding onto this?
     }
 
     this->mumaxWorld()->resetTimeSolverEquations();

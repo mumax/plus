@@ -186,15 +186,15 @@ void MumaxWorld::resetTimeSolverEquations(FM_Field torque) const {
     if (magnet->enableElastodynamics()) {
       // change in displacement = velocity
       DynamicEquation dvEq(
-          magnet->elasticDisplacement(),
-          std::shared_ptr<FieldQuantity>(elasticVelocityQuantity(magnet).clone()));
+          magnet->staggeredDisplacement(),
+          std::shared_ptr<FieldQuantity>(staggeredVelocityQuantity(magnet).clone()));
       // No thermal noise
       equations.push_back(dvEq);
 
       // change in velocity = acceleration
-      DynamicEquation vaEq(
-          magnet->elasticVelocity(),
-          std::shared_ptr<FieldQuantity>(elasticAccelerationQuantity(magnet).clone()));
+      DynamicEquation vaEq(magnet->staggeredVelocity(),
+                           std::shared_ptr<FieldQuantity>(
+                               staggeredAccelerationQuantity(magnet).clone()));
       // No thermal noise
       equations.push_back(vaEq);
     }

@@ -27,15 +27,15 @@ __global__ void k_elasticDamping(CuField fField,
 }
 
 Field evalElasticDamping(const Magnet* magnet) {
-  Field fField(magnet->system(), 3);
+  Field fField(magnet->staggeredSystem(), 3);
   if (elasticDampingAssuredZero(magnet)) {
     fField.makeZero();
     return fField;
   }
 
   int ncells = fField.grid().ncells();
-  CuField vField = magnet->elasticVelocity()->field().cu();
-  CuParameter eta = magnet->eta.cu();
+  CuField vField = magnet->staggeredVelocity()->field().cu();
+  CuParameter eta = magnet->eta.cu();  // TODO: add support for non-uniform eta
 
   cudaLaunch(ncells, k_elasticDamping, fField.cu(), vField, eta);
 

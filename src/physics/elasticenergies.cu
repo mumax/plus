@@ -40,7 +40,7 @@ Field evalKineticEnergyDensity(const Magnet* magnet) {
   }
 
   int ncells = kinField.grid().ncells();
-  CuField velocity = magnet->elasticVelocity()->field().cu();
+  CuField velocity = magnet->staggeredVelocity()->field().cu();
   CuParameter rho = magnet->rho.cu();
   cudaLaunch(ncells, k_kineticEnergyDensity, kinField.cu(), velocity, rho);
   return kinField;

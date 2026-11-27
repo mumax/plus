@@ -9,16 +9,16 @@ class Field;
 bool elasticityAssuredZero(const Magnet*);
 
 Field evalEffectiveBodyForce(const Magnet*);  // TODO: or overload?
-Field evalElasticAcceleration(const Magnet*);
+Field evalStaggeredAcceleration(const Magnet*);
 
 // Elastic effective body force is the sum of elastic, magnetoelastic and
 // external body forces. Elastic damping is not included.
 M_FieldQuantity effectiveBodyForceQuantity(const Magnet*);
 
-// Translate const Variable* elasticVelocity to usable FM_fieldQuantity
-M_FieldQuantity elasticVelocityQuantity(const Magnet*);
+// Translate const Variable* staggeredVelocity to usable FM_fieldQuantity
+M_FieldQuantity staggeredVelocityQuantity(const Magnet*);
 
-// Elastic acceleration includes all effects that influence the elastic velocity
+// Staggered acceleration includes all effects that influence the elastic velocity
 // including elastic, magnetoelastic and external body forces, and elastic
 // damping.
-M_FieldQuantity elasticAccelerationQuantity(const Magnet*);
+M_FieldQuantity staggeredAccelerationQuantity(const Magnet*);

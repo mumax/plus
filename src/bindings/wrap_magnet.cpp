@@ -14,14 +14,15 @@
 #include "world.hpp"
 #include "wrappers.hpp"
 
+// todo: check if we want to keep the elastic names
 void wrap_magnet(py::module& m) {
   py::class_<Magnet>(m, "Magnet")
       .def_property_readonly("name", &Magnet::name)
       .def_property_readonly("system", &Magnet::system)
       .def_property_readonly("world", &Magnet::mumaxWorld)
 
-      .def_property_readonly("elastic_displacement", &Magnet::elasticDisplacement)
-      .def_property_readonly("elastic_velocity", &Magnet::elasticVelocity)
+      .def_property_readonly("elastic_displacement", &Magnet::staggeredDisplacement)
+      .def_property_readonly("elastic_velocity", &Magnet::staggeredVelocity)
 
       .def_readwrite("enable_as_stray_field_source", &Magnet::enableAsStrayFieldSource)
       .def_readwrite("enable_as_stray_field_destination",
@@ -73,7 +74,7 @@ void wrap_magnet(py::module& m) {
   m.def("internal_body_force", &internalBodyForceQuantity);
   m.def("effective_body_force", &effectiveBodyForceQuantity);
   m.def("elastic_damping", &elasticDampingQuantity);
-  m.def("elastic_acceleration", &elasticAccelerationQuantity);
+  m.def("elastic_acceleration", &staggeredAccelerationQuantity);
 
   m.def("kinetic_energy_density", &kineticEnergyDensityQuantity);
   m.def("kinetic_energy", &kineticEnergyQuantity);
