@@ -108,6 +108,7 @@ Field evalInternalBodyForce(const Magnet* magnet) {
 }
 
 M_FieldQuantity internalBodyForceQuantity(const Magnet* magnet) {
-  return M_FieldQuantity(magnet, evalInternalBodyForce, 3, "internal_body_force",
-                         "N/m3");
+  return M_FieldQuantity(
+      magnet, evalInternalBodyForce, 3, "internal_body_force", "N/m3",
+      [](const Magnet*) { return false; }, magnet->staggeredSystem());
 }

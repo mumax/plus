@@ -104,7 +104,7 @@ Field evalElasticStress(const Magnet* magnet, const Field* inputStrain) {
 M_FieldQuantity elasticStressQuantity(const Magnet* magnet) {
   return M_FieldQuantity(
       magnet, [](const Magnet* m) { return evalElasticStress(m); }, 6, "elastic_stress",
-      "N/m2");
+      "N/m2", [](const Magnet*) { return false; }, magnet->staggeredSystem());
 }
 
 // --------------------------------------------------
@@ -184,7 +184,9 @@ Field evalViscousStress(const Magnet* magnet) {
 }
 
 M_FieldQuantity viscousStressQuantity(const Magnet* magnet) {
-  return M_FieldQuantity(magnet, evalViscousStress, 6, "viscous_stress", "N/m2");
+  return M_FieldQuantity(
+      magnet, evalViscousStress, 6, "viscous_stress", "N/m2",
+      [](const Magnet*) { return false; }, magnet->staggeredSystem());
 }
 
 // --------------------------------------------------
@@ -206,5 +208,5 @@ Field evalStressTensor(const Magnet* magnet, const Field* inputStrain) {
 M_FieldQuantity stressTensorQuantity(const Magnet* magnet) {
   return M_FieldQuantity(
       magnet, [](const Magnet* m) { return evalStressTensor(m); }, 6, "stress_tensor",
-      "N/m2");
+      "N/m2", [](const Magnet*) { return false; }, magnet->staggeredSystem());
 }

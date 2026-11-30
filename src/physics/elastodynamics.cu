@@ -43,8 +43,9 @@ Field evalEffectiveBodyForce(const Magnet* magnet) {
 }
 
 M_FieldQuantity effectiveBodyForceQuantity(const Magnet* magnet) {
-  return M_FieldQuantity(magnet, evalEffectiveBodyForce, 3, "effective_body_force",
-                         "N/m3");
+  return M_FieldQuantity(
+      magnet, evalEffectiveBodyForce, 3, "effective_body_force", "N/m3",
+      [](const Magnet*) { return false; }, magnet->staggeredSystem());
 }
 
 // ========== Elastic Accelleration ==========
@@ -82,8 +83,9 @@ Field evalStaggeredAcceleration(const Magnet* magnet) {
 }
 
 M_FieldQuantity staggeredAccelerationQuantity(const Magnet* magnet) {
-  return M_FieldQuantity(magnet, evalStaggeredAcceleration, 3, "staggered_acceleration",
-                         "m/s2");
+  return M_FieldQuantity(
+      magnet, evalStaggeredAcceleration, 3, "staggered_acceleration", "m/s2",
+      [](const Magnet*) { return false; }, magnet->staggeredSystem());
 }
 
 // ========== Elastic Velocity Quantity ==========
@@ -91,5 +93,6 @@ M_FieldQuantity staggeredAccelerationQuantity(const Magnet* magnet) {
 M_FieldQuantity staggeredVelocityQuantity(const Magnet* magnet) {
   return M_FieldQuantity(
       magnet, [](const Magnet* magnet) { return magnet->staggeredVelocity()->eval(); },
-      3, "staggered_velocity", "m/s");
+      3, "staggered_velocity", "m/s", [](const Magnet*) { return false; },
+      magnet->staggeredSystem());
 }

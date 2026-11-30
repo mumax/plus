@@ -89,7 +89,9 @@ Field evalStrainTensor(const Magnet* magnet) {
 }
 
 M_FieldQuantity strainTensorQuantity(const Magnet* magnet) {
-  return M_FieldQuantity(magnet, evalStrainTensor, 6, "strain_tensor", "");
+  return M_FieldQuantity(
+      magnet, evalStrainTensor, 6, "strain_tensor", "",
+      [](const Magnet*) { return false; }, magnet->staggeredSystem());
 }
 
 // --------------------
@@ -114,5 +116,7 @@ Field evalStrainRate(const Magnet* magnet) {
 }
 
 M_FieldQuantity strainRateQuantity(const Magnet* magnet) {
-  return M_FieldQuantity(magnet, evalStrainRate, 6, "strain_rate", "1/s");
+  return M_FieldQuantity(
+      magnet, evalStrainRate, 6, "strain_rate", "1/s",
+      [](const Magnet*) { return false; }, magnet->staggeredSystem());
 }

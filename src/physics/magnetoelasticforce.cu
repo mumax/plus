@@ -99,7 +99,7 @@ __global__ void k_magnetoelasticForce(CuField fField,
 }
 
 Field evalMagnetoelasticForce(const Ferromagnet* magnet) {
-  Field fField(magnet->system(), 3);
+  Field fField(magnet->staggeredSystem(), 3);
   if (magnetoelasticAssuredZero(magnet)) {
     fField.makeZero();
     return fField;

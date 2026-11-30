@@ -27,21 +27,25 @@ class FieldQuantityEvaluator : public FieldQuantity {
       std::string name,
       std::string unit,
       std::function<bool(const T*)> assuredZeroFunc =
-          [](const T* ptr) { return false; })
+          [](const T* ptr) { return false; },
+      std::shared_ptr<const System> customSystem = nullptr)
       : ptr_(ptr),
         evalfunc_(evalfunc),
         ncomp_(ncomp),
         name_(name),
         unit_(unit),
-        assuredZeroFunc_(assuredZeroFunc) {}
+        assuredZeroFunc_(assuredZeroFunc),
+        customSystem_(customSystem) {}
 
   FieldQuantityEvaluator<T>* clone() {
     return new FieldQuantityEvaluator<T>(ptr_, evalfunc_, ncomp_, name_, unit_,
-                                         assuredZeroFunc_);
+                                         assuredZeroFunc_, customSystem_);
   }
 
   int ncomp() const { return ncomp_; }
-  std::shared_ptr<const System> system() const { return ptr_->system(); }
+  std::shared_ptr<const System> system() const {
+    return customSystem_ ? customSystem_ : ptr_->system();
+  }
   std::string name() const { return name_; }
   std::string unit() const { return unit_; }
 
@@ -63,6 +67,7 @@ class FieldQuantityEvaluator : public FieldQuantity {
   std::string unit_;
   std::function<Field(const T*)> evalfunc_;
   std::function<bool(const T*)> assuredZeroFunc_;
+  std::shared_ptr<const System> customSystem_;  // if null, use ptr_->system()
 };
 
 using AFM_FieldQuantity = FieldQuantityEvaluator<Antiferromagnet>;
