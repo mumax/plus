@@ -374,9 +374,7 @@ Field fieldGetRGB(const Field& src) {
   }
 }
 
-__global__ void k_centerVectorField(CuField centeredField,
-                                    CuField staggeredField,
-                                    const Grid mastergrid) {
+__global__ void k_centerVectorField(CuField centeredField, CuField staggeredField) {
   int idx = blockIdx.x * blockDim.x + threadIdx.x;
   const Grid grid = centeredField.system.grid;
   if (idx >= grid.ncells())
@@ -402,9 +400,7 @@ __global__ void k_centerVectorField(CuField centeredField,
   }
 }
 
-__global__ void k_centerTensorField(CuField centeredField,
-                                    CuField staggeredField,
-                                    const Grid mastergrid) {
+__global__ void k_centerTensorField(CuField centeredField, CuField staggeredField) {
   int idx = blockIdx.x * blockDim.x + threadIdx.x;
   const Grid grid = centeredField.system.grid;
   if (idx >= grid.ncells())
@@ -461,11 +457,11 @@ Field centeredField(const Field& src) {
 
   if (src.ncomp() == 3) {
     cudaLaunch(centeredField.grid().ncells(), k_centerVectorField, centeredField.cu(),
-               src.cu(), mastergrid);  // src is dst
+               src.cu());  // src is dst
     return centeredField;
   } else if (src.ncomp() == 6) {
     cudaLaunch(centeredField.grid().ncells(), k_centerTensorField, centeredField.cu(),
-               src.cu(), mastergrid);  // src is dst
+               src.cu());  // src is dst
     return centeredField;
     // todo error else
   }
