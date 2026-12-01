@@ -105,6 +105,10 @@ class FieldQuantity:
         ), "The rgb representation can only be calculated for vector fields."
         return self._impl.get_rgb().get()  # Field to ndarray
 
+    def center(self):
+        """Center a staggered grid"""
+        return self._impl.center().get()
+
     @property
     def meshgrid(self):
         """Return a numpy meshgrid with the x, y, and z coordinate of each cell."""

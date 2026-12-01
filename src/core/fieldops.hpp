@@ -53,3 +53,5 @@ void normalize(Field&);
 
 /// Map vector field to RGB field
 Field fieldGetRGB(const Field& src);
+
+Field centeredField(const Field& src);

@@ -17,7 +17,8 @@ void wrap_fieldquantity(py::module& m) {
       // benchmarking)
       .def("exec", [](const FieldQuantity* q) { q->eval(); })
       .def("average", &FieldQuantity::average)
-      .def("get_rgb", &FieldQuantity::getRGB);
+      .def("get_rgb", &FieldQuantity::getRGB)
+      .def("center", &FieldQuantity::center);
 }
 
 void wrap_magnetfieldquantity(py::module& m) {

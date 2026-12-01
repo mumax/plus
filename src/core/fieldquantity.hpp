@@ -46,6 +46,8 @@ class FieldQuantity {
   /// Eval the quantity and return its RGB representation
   virtual Field getRGB() const;
 
+  virtual Field center() const;
+
   /// If assuredZero() returns true, then addToField(field) doesn't add anything
   /// to the field. This function returns false, but can be overriden in derived
   /// classes for optimization. In this case, it is also recommended to check in

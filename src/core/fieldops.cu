@@ -373,3 +373,117 @@ Field fieldGetRGB(const Field& src) {
         "getRGB can only operate on vector fields with 3 components.");
   }
 }
+
+// transform staggered field from (3, Nz+1, Ny+1, Nx+1) to (3, Nz, Ny, Nx)
+__global__ void k_centerVectorField(CuField centeredField,
+                                    CuField staggeredField,
+                                    const Grid mastergrid) {
+  int idx = blockIdx.x * blockDim.x + threadIdx.x;
+
+  const CuSystem system = centeredField.system;
+  const Grid grid = system.grid;
+
+  if (!centeredField.cellInGeometry(idx)) {
+    centeredField.setVectorInCell(idx, real3{0, 0, 0});
+  }
+
+  const int3 ip1_arr[3] = {int3{1, 0, 0}, int3{0, 1, 0}, int3{0, 0, 1}};
+  const int3 coo = grid.index2coord(idx);
+  for (int i = 0; i < 3; i++) {
+    int3 ip1 = ip1_arr[i];
+    int3 coo_ip1 = mastergrid.wrap(coo + ip1);
+    if (!staggeredField.cellInGeometry(coo_ip1)) {
+      centeredField.setValueInCell(idx, i, staggeredField.valueAt(coo, i));
+    }
+    centeredField.setValueInCell(
+        idx, i,
+        0.5 * (staggeredField.valueAt(coo_ip1, i) + staggeredField.valueAt(coo, i)));
+  }
+}
+
+// transform staggered tensor field from (3, Nz, Ny+1, Nx+1) to (3, Nz, Ny, Nx)
+// todo: make any dimension proof
+__global__ void k_centerTensorField(CuField centeredField,
+                                    CuField staggeredField,
+                                    const Grid mastergrid) {
+  int idx = blockIdx.x * blockDim.x + threadIdx.x;
+
+  const CuSystem system = centeredField.system;
+  const Grid grid = system.grid;
+
+  if (!centeredField.cellInGeometry(idx)) {
+    for (int i = 0; i < centeredField.ncomp; i++) {
+      centeredField.setValueInCell(idx, i, 0);
+    }
+  }
+
+  const int3 ip1_arr[3] = {int3{1, 0, 0}, int3{0, 1, 0}, int3{0, 0, 1}};
+  const int3 coo = grid.index2coord(idx);
+  for (int i = 0; i < 3; i++) {
+    for (int j = i; i < 3; j++) {
+      if (i == j) {
+        centeredField.setValueInCell(idx, i, staggeredField.valueAt(coo, i));
+      } else {
+        int3 ip1 = ip1_arr[i];
+        int3 jp1 = ip1_arr[j];
+        int3 ijp1 = ip1_arr[i] + ip1_arr[j];
+        int3 coo_ip1 = mastergrid.wrap(coo + ip1);
+        int3 coo_jp1 = mastergrid.wrap(coo + jp1);
+        int3 coo_ijp1 = mastergrid.wrap(coo + ijp1);
+
+        if (!centeredField.cellInGeometry(coo_jp1)) {
+          centeredField.setValueInCell(
+              idx, 2 * j - i + 1,
+              0.5 * (staggeredField.valueAt(coo, 2 * j - i + 1) +
+                     staggeredField.valueAt(coo_ip1, 2 * j - i + 1)));
+        }
+
+        centeredField.setValueInCell(
+            idx, 2 * j - i + 1,
+            0.25 * (staggeredField.valueAt(coo, 2 * j - i + 1) +
+                    staggeredField.valueAt(coo_ip1, 2 * j - i + 1) +
+                    staggeredField.valueAt(coo_jp1, 2 * j - i + 1) +
+                    staggeredField.valueAt(coo_ijp1, 2 * j - i + 1)));
+      }
+    }
+  }
+  for (int i = 0; i < 3; i++) {
+    int3 ip1 = ip1_arr[i];
+    int3 coo_ip1 = mastergrid.wrap(coo + ip1);
+    if (!staggeredField.cellInGeometry(coo_ip1)) {
+      centeredField.setValueInCell(idx, i, staggeredField.valueAt(coo, i));
+    }
+    centeredField.setValueInCell(
+        idx, i,
+        0.5 * (staggeredField.valueAt(coo_ip1, i) + staggeredField.valueAt(coo, i)));
+  }
+}
+
+Field centeredField(const Field& src) {
+  Grid grid = src.grid();
+  int3 origin = grid.origin();
+  int3 size = grid.size();
+  if (size.x > 1)
+    size.x -= 1;
+  if (size.y > 1)
+    size.y -= 1;
+  if (size.z > 1)
+    size.z -= 1;
+  Grid centeredGrid(size, origin);
+  std::shared_ptr<System> centeredSystem =
+      std::make_shared<System>(src.world(), centeredGrid);
+
+  Field centeredField(centeredSystem, src.ncomp());
+  Grid mastergrid = src.world()->mastergrid();
+
+  if (src.ncomp() == 3) {
+    cudaLaunch(centeredField.grid().ncells(), k_centerVectorField, centeredField.cu(),
+               src.cu(), mastergrid);  // src is dst
+    return centeredField;
+  } else if (src.ncomp() == 6) {
+    cudaLaunch(centeredField.grid().ncells(), k_centerTensorField, centeredField.cu(),
+               src.cu(), mastergrid);  // src is dst
+    return centeredField;
+    // todo error else
+  }
+}

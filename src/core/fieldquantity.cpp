@@ -36,3 +36,7 @@ const World* FieldQuantity::world() const {
     return sys->world();
   return nullptr;
 }
+
+Field FieldQuantity::center() const {
+  return centeredField(eval());
+}
