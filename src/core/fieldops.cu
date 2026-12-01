@@ -374,7 +374,9 @@ Field fieldGetRGB(const Field& src) {
   }
 }
 
-__global__ void k_centerVectorField(CuField centeredField, CuField staggeredField) {
+__global__ void k_centerVectorField(CuField centeredField,
+                                    CuField staggeredField,
+                                    const Grid mastergrid) {
   int idx = blockIdx.x * blockDim.x + threadIdx.x;
   const Grid grid = centeredField.system.grid;
   if (idx >= grid.ncells())
@@ -392,7 +394,7 @@ __global__ void k_centerVectorField(CuField centeredField, CuField staggeredFiel
 
   for (int i = 0; i < 3; i++) {
     // The staggered grid has an extra node only in dimensions with size > 1.
-    const int3 coo_ip1 = (sz[i] > 1) ? coo + e[i] : coo;
+    const int3 coo_ip1 = (sz[i] > 1) ? mastergrid.wrap(coo + e[i]) : coo;
     const real a = staggeredField.valueAt(coo, i);
     const real b =
         staggeredField.cellInGeometry(coo_ip1) ? staggeredField.valueAt(coo_ip1, i) : a;
@@ -400,7 +402,9 @@ __global__ void k_centerVectorField(CuField centeredField, CuField staggeredFiel
   }
 }
 
-__global__ void k_centerTensorField(CuField centeredField, CuField staggeredField) {
+__global__ void k_centerTensorField(CuField centeredField,
+                                    CuField staggeredField,
+                                    const Grid mastergrid) {
   int idx = blockIdx.x * blockDim.x + threadIdx.x;
   const Grid grid = centeredField.system.grid;
   if (idx >= grid.ncells())
@@ -431,9 +435,9 @@ __global__ void k_centerTensorField(CuField centeredField, CuField staggeredFiel
       centeredField.setValueInCell(
           idx, comp,
           0.25 * (staggeredField.valueAt(coo, comp) +
-                  staggeredField.valueAt(coo + di, comp) +
-                  staggeredField.valueAt(coo + dj, comp) +
-                  staggeredField.valueAt(coo + di + dj, comp)));
+                  staggeredField.valueAt(mastergrid.wrap(coo + di), comp) +
+                  staggeredField.valueAt(mastergrid.wrap(coo + dj), comp) +
+                  staggeredField.valueAt(mastergrid.wrap(coo + di + dj), comp)));
     }
   }
 }
@@ -457,11 +461,11 @@ Field centeredField(const Field& src) {
 
   if (src.ncomp() == 3) {
     cudaLaunch(centeredField.grid().ncells(), k_centerVectorField, centeredField.cu(),
-               src.cu());  // src is dst
+               src.cu(), mastergrid);
     return centeredField;
   } else if (src.ncomp() == 6) {
     cudaLaunch(centeredField.grid().ncells(), k_centerTensorField, centeredField.cu(),
-               src.cu());  // src is dst
+               src.cu(), mastergrid);
     return centeredField;
     // todo error else
   }
