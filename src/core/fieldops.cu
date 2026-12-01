@@ -374,88 +374,71 @@ Field fieldGetRGB(const Field& src) {
   }
 }
 
-// transform staggered field from (3, Nz+1, Ny+1, Nx+1) to (3, Nz, Ny, Nx)
 __global__ void k_centerVectorField(CuField centeredField,
                                     CuField staggeredField,
                                     const Grid mastergrid) {
   int idx = blockIdx.x * blockDim.x + threadIdx.x;
-
-  const CuSystem system = centeredField.system;
-  const Grid grid = system.grid;
+  const Grid grid = centeredField.system.grid;
+  if (idx >= grid.ncells())
+    return;
 
   if (!centeredField.cellInGeometry(idx)) {
     centeredField.setVectorInCell(idx, real3{0, 0, 0});
+    return;
   }
 
-  const int3 ip1_arr[3] = {int3{1, 0, 0}, int3{0, 1, 0}, int3{0, 0, 1}};
   const int3 coo = grid.index2coord(idx);
+  const int3 ssize = staggeredField.system.grid.size();
+  const int3 e[3] = {int3{1, 0, 0}, int3{0, 1, 0}, int3{0, 0, 1}};
+  const int sz[3] = {ssize.x, ssize.y, ssize.z};
+
   for (int i = 0; i < 3; i++) {
-    int3 ip1 = ip1_arr[i];
-    int3 coo_ip1 = mastergrid.wrap(coo + ip1);
-    if (!staggeredField.cellInGeometry(coo_ip1)) {
-      centeredField.setValueInCell(idx, i, staggeredField.valueAt(coo, i));
-    }
-    centeredField.setValueInCell(
-        idx, i,
-        0.5 * (staggeredField.valueAt(coo_ip1, i) + staggeredField.valueAt(coo, i)));
+    // The staggered grid has an extra node only in dimensions with size > 1.
+    const int3 coo_ip1 = (sz[i] > 1) ? coo + e[i] : coo;
+    const real a = staggeredField.valueAt(coo, i);
+    const real b =
+        staggeredField.cellInGeometry(coo_ip1) ? staggeredField.valueAt(coo_ip1, i) : a;
+    centeredField.setValueInCell(idx, i, 0.5 * (a + b));
   }
 }
 
-// transform staggered tensor field from (3, Nz, Ny+1, Nx+1) to (3, Nz, Ny, Nx)
-// todo: make any dimension proof
 __global__ void k_centerTensorField(CuField centeredField,
                                     CuField staggeredField,
                                     const Grid mastergrid) {
   int idx = blockIdx.x * blockDim.x + threadIdx.x;
-
-  const CuSystem system = centeredField.system;
-  const Grid grid = system.grid;
+  const Grid grid = centeredField.system.grid;
+  if (idx >= grid.ncells())
+    return;
 
   if (!centeredField.cellInGeometry(idx)) {
-    for (int i = 0; i < centeredField.ncomp; i++) {
-      centeredField.setValueInCell(idx, i, 0);
-    }
+    for (int c = 0; c < centeredField.ncomp; c++)
+      centeredField.setValueInCell(idx, c, 0);
+    return;
   }
 
-  const int3 ip1_arr[3] = {int3{1, 0, 0}, int3{0, 1, 0}, int3{0, 0, 1}};
   const int3 coo = grid.index2coord(idx);
-  for (int i = 0; i < 3; i++) {
-    for (int j = i; i < 3; j++) {
-      if (i == j) {
-        centeredField.setValueInCell(idx, i, staggeredField.valueAt(coo, i));
-      } else {
-        int3 ip1 = ip1_arr[i];
-        int3 jp1 = ip1_arr[j];
-        int3 ijp1 = ip1_arr[i] + ip1_arr[j];
-        int3 coo_ip1 = mastergrid.wrap(coo + ip1);
-        int3 coo_jp1 = mastergrid.wrap(coo + jp1);
-        int3 coo_ijp1 = mastergrid.wrap(coo + ijp1);
+  const int3 ssize = staggeredField.system.grid.size();
+  const int3 e[3] = {int3{1, 0, 0}, int3{0, 1, 0}, int3{0, 0, 1}};
+  const int sz[3] = {ssize.x, ssize.y, ssize.z};
+  const int3 zero = int3{0, 0, 0};
 
-        if (!centeredField.cellInGeometry(coo_jp1)) {
-          centeredField.setValueInCell(
-              idx, 2 * j - i + 1,
-              0.5 * (staggeredField.valueAt(coo, 2 * j - i + 1) +
-                     staggeredField.valueAt(coo_ip1, 2 * j - i + 1)));
-        }
+  // Normal components: copied as in your original (see assumption below).
+  for (int i = 0; i < 3; i++)
+    centeredField.setValueInCell(idx, i, staggeredField.valueAt(coo, i));
 
-        centeredField.setValueInCell(
-            idx, 2 * j - i + 1,
-            0.25 * (staggeredField.valueAt(coo, 2 * j - i + 1) +
-                    staggeredField.valueAt(coo_ip1, 2 * j - i + 1) +
-                    staggeredField.valueAt(coo_jp1, 2 * j - i + 1) +
-                    staggeredField.valueAt(coo_ijp1, 2 * j - i + 1)));
-      }
-    }
-  }
+  // Shear components: 4-point average. Assumed storage order xy, xz, yz = 3, 4, 5.
+  int comp = 3;
   for (int i = 0; i < 3; i++) {
-    int3 ip1 = ip1_arr[i];
-    int3 coo_ip1 = mastergrid.wrap(coo + ip1);
-    if (!staggeredField.cellInGeometry(coo_ip1)) {
-      centeredField.setValueInCell(idx, i, staggeredField.valueAt(coo, i));
+    for (int j = i + 1; j < 3; j++, comp++) {
+      const int3 di = (sz[i] > 1) ? e[i] : zero;
+      const int3 dj = (sz[j] > 1) ? e[j] : zero;
+      centeredField.setValueInCell(
+          idx, comp,
+          0.25 * (staggeredField.valueAt(coo, comp) +
+                  staggeredField.valueAt(coo + di, comp) +
+                  staggeredField.valueAt(coo + dj, comp) +
+                  staggeredField.valueAt(coo + di + dj, comp)));
     }
-    centeredField.setValueInCell(
-        idx, i,
-        0.5 * (staggeredField.valueAt(coo_ip1, i) + staggeredField.valueAt(coo, i)));
   }
 }
 

@@ -1,3 +1,5 @@
+#include <cassert>
+
 #include "cudalaunch.hpp"
 #include "elasticenergies.hpp"
 #include "elastodynamics.hpp"
@@ -40,7 +42,7 @@ Field evalKineticEnergyDensity(const Magnet* magnet) {
   }
 
   int ncells = kinField.grid().ncells();
-  CuField velocity = magnet->staggeredVelocity()->field().cu();
+  CuField velocity = magnet->staggeredVelocity()->center().cu();
   CuParameter rho = magnet->rho.cu();
   cudaLaunch(ncells, k_kineticEnergyDensity, kinField.cu(), velocity, rho);
   return kinField;
@@ -96,8 +98,12 @@ Field evalElasticEnergyDensity(const Magnet* magnet) {
   }
 
   int ncells = elField.grid().ncells();
-  Field strain = evalStrainTensor(magnet);
-  Field stress = evalStressTensor(magnet, &strain);
+  Field strainRaw = evalStrainTensor(magnet);
+  Field stressRaw = evalStressTensor(magnet, &strainRaw);
+  Field strain = strainRaw.center();
+  Field stress = stressRaw.center();
+  assert(strain.grid().ncells() == ncells);
+  assert(stress.grid().ncells() == ncells);
   cudaLaunch(ncells, k_elasticEnergyDensity, elField.cu(), stress.cu(), strain.cu());
   return elField;
 }
