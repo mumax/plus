@@ -10,6 +10,7 @@ bool strainTensorAssuredZero(const Magnet* magnet) {
 
 // Staggered case
 // All cell indices are taken in the staggered grid, not the actual grid.
+// todo: boundaries
 __global__ void k_StaggeredStrainTensor(CuField strain,
                                         const CuField u,
                                         const real3 w,
@@ -51,7 +52,10 @@ __global__ void k_StaggeredStrainTensor(CuField strain,
           der[i][j] = ws[i] * 0.5 * (u.valueAt(coo_ip1, j) - u.valueAt(idx, j));
         }
       } else {
-        if (!system.inGeometry(coo_im1)) {
+        if (!system.inGeometry(coo_ip1)) {
+          // zero
+          der[i][j] = 0;
+        } else if (!system.inGeometry(coo_im1)) {
           // zero
           der[i][j] = 0;
         } else {
