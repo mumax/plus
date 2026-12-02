@@ -42,7 +42,6 @@ __global__ void k_2DStaggeredInternalBodyForce(CuField fField,
 
   real f[3] = {0, 0, 0};  // elastic force vector
   for (int i = 0; i < 2; i++) {
-    int3 stressRow = tensorRowComps(i);
     for (int j = 0; j < 2; j++) {
       // translate in direction j
       int3 jm1 = im1_arr[j];  // transl in direction -i

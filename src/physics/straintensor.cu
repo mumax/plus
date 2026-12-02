@@ -49,9 +49,9 @@ __global__ void k_StaggeredStrainTensor(CuField strain,
           der[i][j] = 0.;
         } else {
           // 1c1 central difference
-          der[i][j] = ws[i] * 0.5 * (u.valueAt(coo_ip1, j) - u.valueAt(idx, j));
+          der[i][j] = ws[i] * (u.valueAt(coo_ip1, j) - u.valueAt(idx, j));
         }
-      } else {
+      } else {  // Should be twice as big
         if (!system.inGeometry(coo_ip1)) {
           // zero
           der[i][j] = 0;
