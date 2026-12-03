@@ -160,9 +160,9 @@ Field evalMagnetoelasticField(const Ferromagnet* magnet) {
   // otherwise use dynamic strain
   Field strain;
   if (magnet->isSublattice()) {  // use strain from host
-    strain = evalStrainTensor(magnet->hostMagnet());
+    strain = evalStrainTensor(magnet->hostMagnet()).center();
   } else {  // independent magnet
-    strain = evalStrainTensor(magnet);
+    strain = evalStrainTensor(magnet).center();
   }
 
   cudaLaunch(ncells, k_dynamicMagnetoelasticField, hField.cu(), mField, strain.cu(), B1,
