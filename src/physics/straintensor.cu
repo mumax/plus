@@ -1,5 +1,6 @@
 #include "cudalaunch.hpp"
 #include "field.hpp"
+#include "fieldops.hpp"
 #include "magnet.hpp"
 #include "parameter.hpp"
 #include "straintensor.hpp"
@@ -122,5 +123,113 @@ Field evalStrainRate(const Magnet* magnet) {
 M_FieldQuantity strainRateQuantity(const Magnet* magnet) {
   return M_FieldQuantity(
       magnet, evalStrainRate, 6, "strain_rate", "1/s",
+      [](const Magnet*) { return false; }, magnet->staggeredSystem());
+}
+
+// ------------------
+// magnetically induces strain
+
+__global__ void k_StaggeredMagneticStrainTensor(CuField strain,
+                                                const CuField m,
+                                                const CuParameter B1,
+                                                const CuParameter B2,
+                                                const CuParameter C11,
+                                                const CuParameter C12,
+                                                const CuParameter C44,
+                                                const Grid mastergrid) {
+  const int idx = blockIdx.x * blockDim.x + threadIdx.x;
+  const CuSystem system = strain.system;
+  const Grid grid = system.grid;
+  // When outside the geometry, set to zero and return early
+  if (!system.inGeometry(idx)) {
+    if (grid.cellInGrid(idx)) {
+      for (int i = 0; i < strain.ncomp; i++)
+        strain.setValueInCell(idx, i, 0);
+    }
+    return;
+  }
+
+  const int3 ssize = strain.system.grid.size();
+  const int sz[3] = {ssize.x, ssize.y, ssize.z};
+  const int3 im1_arr[3] = {int3{-1, 0, 0}, int3{0, -1, 0}, int3{0, 0, -1}};
+  const int3 ip1_arr[3] = {int3{1, 0, 0}, int3{0, 1, 0}, int3{0, 0, 1}};
+  const int3 zero = {0, 0, 0};
+  const int3 coo = grid.index2coord(idx);
+
+  real lambda100 = 0;
+  real lambda111 = 0;
+
+  for (int i = 0; i < 3; i++) {
+    int3 ip1 = ip1_arr[i];  // transl in direction +i
+    int3 coo_ip1 = mastergrid.wrap(coo + ip1);
+    if (!strain.cellInGeometry(coo_ip1) && sz[i] > 1) {
+      strain.setValueInCell(idx, i, 0);
+    }
+    strain.setValueInCell(
+        idx, i, 3 / 2 * lambda100 * (m.valueAt(coo, i) * m.valueAt(coo, i) - 1 / 3));
+  }
+
+  for (int i = 0; i < 3; i++) {
+    for (int j = i + 1; j < 3; j++) {
+      const int3 di = (sz[i] > 1) ? im1_arr[i] : zero;
+      const int3 dj = (sz[j] > 1) ? im1_arr[j] : zero;
+      const int3 nodes[4] = {coo, mastergrid.wrap(coo + di), mastergrid.wrap(coo + dj),
+                             mastergrid.wrap(coo + di + dj)};
+      real value = 0;
+      int factor = 0;
+      for (int k = 0; k < 4; k++) {
+        if (!strain.cellInGeometry(nodes[k])) {
+          continue;
+        }
+        value += m.valueAt(nodes[k], i) * m.valueAt(nodes[k], j);
+        factor += 1;
+      }
+      strain.setValueInCell(idx, 3 + i, 1 / factor * lambda111 * value);
+    }
+  }
+}
+
+// todo: this is only a Ferromagnet!
+Field evalMagneticStrainTensor(const Ferromagnet* magnet) {
+  Field magneticStrain(magnet->staggeredSystem(), 6);
+  if (strainTensorAssuredZero(magnet)) {
+    magneticStrain.makeZero();
+    return magneticStrain;
+  }
+
+  int ncells = magneticStrain.grid().ncells();
+  Grid mastergrid = magnet->world()->mastergrid();
+
+  CuField m = magnet->magnetization()->field().cu();
+  CuParameter B1 = magnet->B1.cu();
+  CuParameter B2 = magnet->B2.cu();
+  CuParameter C11 = magnet->C11.cu();
+  CuParameter C12 = magnet->C12.cu();
+  CuParameter C44 = magnet->C44.cu();
+
+  cudaLaunch(ncells, k_StaggeredMagneticStrainTensor, magneticStrain.cu(), m, B1, B2,
+             C11, C12, C44, mastergrid);
+  return magneticStrain;
+}
+
+FM_FieldQuantity magneticStrainTensorQuantity(const Ferromagnet* magnet) {
+  return FM_FieldQuantity(
+      magnet, evalMagneticStrainTensor, 6, "magnetic_strain_tensor", "",
+      [](const Magnet*) { return false; }, magnet->staggeredSystem());
+}
+
+// --------------------------
+// elastic strain
+Field evalElsaticStrainTensor(const Ferromagnet* magnet) {
+  Field totalStrain = evalStrainTensor(magnet);
+  Field magneticStrain = evalMagneticStrainTensor(magnet);
+
+  Field elasticStrain = add(1, totalStrain, -1, magneticStrain);
+  return elasticStrain;
+}
+
+FM_FieldQuantity elasticStrainTensorQuantity(const Ferromagnet* magnet) {
+  return FM_FieldQuantity(
+      magnet, evalElsaticStrainTensor, 6, "magnetic_strain_tensor", "",
       [](const Magnet*) { return false; }, magnet->staggeredSystem());
 }

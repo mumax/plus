@@ -38,6 +38,7 @@ __global__ void k_2DStaggeredElasticStress(CuField stressTensor,
   const int3 coo = grid.index2coord(idx);
   real sigma_BC[3] = {0, 0, 0};  // sigma_xy, sigma_xz, sigma_yz
   bool sigma_BCTrue[3] = {false, false, false};
+
   for (int i = 0; i < 2; i++) {
     int3 ip1 = ip1_arr[i];  // transl in direction +i
     int3 im1 = im1_arr[i];  // transl in direction -i
@@ -80,7 +81,7 @@ __global__ void k_2DStaggeredElasticStress(CuField stressTensor,
   }
 }
 
-Field evalElasticStress(const Magnet* magnet, const Field* inputStrain) {
+Field evalElasticStress(const Ferromagnet* magnet, const Field* inputStrain) {
   Field stressTensor(magnet->staggeredSystem(), 6);
   if (elasticityAssuredZero(magnet)) {
     stressTensor.makeZero();
@@ -94,7 +95,7 @@ Field evalElasticStress(const Magnet* magnet, const Field* inputStrain) {
   CuBoundaryTraction traction = magnet->boundaryTraction.cu();
   Grid mastergrid = magnet->world()->mastergrid();
 
-  Field strain = inputStrain ? *inputStrain : evalStrainTensor(magnet);
+  Field strain = inputStrain ? *inputStrain : evalElsaticStrainTensor(magnet);
 
   cudaLaunch(ncells, k_2DStaggeredElasticStress, stressTensor.cu(), strain.cu(),
              traction, C11, C12, C44, mastergrid);
