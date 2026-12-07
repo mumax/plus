@@ -136,6 +136,7 @@ __global__ void k_StaggeredMagneticStrainTensor(CuField strain,
                                                 const CuParameter C11,
                                                 const CuParameter C12,
                                                 const CuParameter C44,
+                                                const CuParameter msat,
                                                 const Grid mastergrid) {
   const int idx = blockIdx.x * blockDim.x + threadIdx.x;
   const CuSystem system = strain.system;
@@ -149,6 +150,12 @@ __global__ void k_StaggeredMagneticStrainTensor(CuField strain,
     return;
   }
 
+  if (msat.valueAt(idx) == 0) {
+    for (int i = 0; i < strain.ncomp; i++)
+      strain.setValueInCell(idx, i, 0);
+    return;
+  }
+
   const int3 ssize = strain.system.grid.size();
   const int sz[3] = {ssize.x, ssize.y, ssize.z};
   const int3 im1_arr[3] = {int3{-1, 0, 0}, int3{0, -1, 0}, int3{0, 0, -1}};
@@ -156,8 +163,8 @@ __global__ void k_StaggeredMagneticStrainTensor(CuField strain,
   const int3 zero = {0, 0, 0};
   const int3 coo = grid.index2coord(idx);
 
-  real lambda100 = 0;
-  real lambda111 = 0;
+  real lambda100 = -2 / 3 * B1.valueAt(idx) / (C11.valueAt(idx) - C12.valueAt(idx));
+  real lambda111 = -B2.valueAt(idx) / (3 * C44.valueAt(idx));
 
   for (int i = 0; i < 3; i++) {
     int3 ip1 = ip1_arr[i];  // transl in direction +i
@@ -192,7 +199,7 @@ __global__ void k_StaggeredMagneticStrainTensor(CuField strain,
 // todo: this is only a Ferromagnet!
 Field evalMagneticStrainTensor(const Ferromagnet* magnet) {
   Field magneticStrain(magnet->staggeredSystem(), 6);
-  if (strainTensorAssuredZero(magnet)) {
+  if (strainTensorAssuredZero(magnet)) {  // todo: better assuredzero
     magneticStrain.makeZero();
     return magneticStrain;
   }
@@ -206,9 +213,10 @@ Field evalMagneticStrainTensor(const Ferromagnet* magnet) {
   CuParameter C11 = magnet->C11.cu();
   CuParameter C12 = magnet->C12.cu();
   CuParameter C44 = magnet->C44.cu();
+  CuParameter msat = magnet->msat.cu();
 
   cudaLaunch(ncells, k_StaggeredMagneticStrainTensor, magneticStrain.cu(), m, B1, B2,
-             C11, C12, C44, mastergrid);
+             C11, C12, C44, msat, mastergrid);
   return magneticStrain;
 }
 
