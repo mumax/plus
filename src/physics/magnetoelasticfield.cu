@@ -79,11 +79,11 @@ __global__ void k_dynamicMagnetoelasticField(CuField hField,
 
     hField.setValueInCell(
         idx, i,
-        3 / msat.valueAt(idx) *
-            ((lambda100 * stress.valueAt(idx, i) * mField.valueAt(idx, i) +
-              lambda111 *
-                  (stress.valueAt(idx, i + ip1 + 2) * mField.valueAt(idx, ip1) +
-                   stress.valueAt(idx, i + ip2 + 2) * mField.valueAt(idx, ip2)))));
+        3. / msat.valueAt(idx) *
+            (lambda100 * stress.valueAt(idx, i) * mField.valueAt(idx, i) +
+             lambda111 *
+                 (stress.valueAt(idx, i + ip1 + 2) * mField.valueAt(idx, ip1) +
+                  stress.valueAt(idx, i + ip2 + 2) * mField.valueAt(idx, ip2))));
   }
 }
 

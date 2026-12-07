@@ -173,7 +173,8 @@ __global__ void k_StaggeredMagneticStrainTensor(CuField strain,
       strain.setValueInCell(idx, i, 0);
     }
     strain.setValueInCell(
-        idx, i, 3. / 2. * lambda100 * (m.valueAt(coo, i) * m.valueAt(coo, i) - 1 / 3));
+        idx, i,
+        3. / 2. * lambda100 * (m.valueAt(coo, i) * m.valueAt(coo, i) - 1. / 3.));
   }
 
   for (int i = 0; i < 3; i++) {
@@ -191,7 +192,8 @@ __global__ void k_StaggeredMagneticStrainTensor(CuField strain,
         value += m.valueAt(nodes[k], i) * m.valueAt(nodes[k], j);
         factor += 1;
       }
-      strain.setValueInCell(idx, 2 + j + i, real(1) / real(factor) * lambda111 * value);
+      strain.setValueInCell(idx, 2 + j + i,
+                            real(1) / real(factor) * 3. / 2. * lambda111 * value);
     }
   }
 }
