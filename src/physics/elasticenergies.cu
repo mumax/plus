@@ -153,7 +153,7 @@ Field evalElasticEnergyDensity(const Magnet* magnet) {
   // also contains the viscous stress whenever damping is enabled, which would add a
   // spurious (non-conservative) term to this energy.
   Field strain = evalStrainTensor(magnet);
-  Field stress = evalElasticStress(magnet, &strain);
+  Field stress = evalElasticStress(magnet->asFM(), &strain);
   Grid mastergrid = magnet->world()->mastergrid();
   cudaLaunch(ncells, k_elasticEnergyDensity, elField.cu(), stress.cu(), strain.cu(),
              mastergrid);
