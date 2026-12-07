@@ -5,6 +5,7 @@
 #include "magnetoelasticfield.hpp"
 #include "parameter.hpp"
 #include "straintensor.hpp"
+#include "stresstensor.hpp"
 
 bool magnetoelasticAssuredZero(const Ferromagnet* magnet) {
   // use elastodynamics of host if possible
@@ -44,9 +45,12 @@ bool rigidMagnetoelasticAssuredZero(const Ferromagnet* magnet) {
 
 __global__ void k_dynamicMagnetoelasticField(CuField hField,
                                              const CuField mField,
-                                             const CuField strain,
+                                             const CuField stress,
                                              const CuParameter B1,
                                              const CuParameter B2,
+                                             const CuParameter C11,
+                                             const CuParameter C12,
+                                             const CuParameter C44,
                                              const CuParameter BChiral,
                                              const CuParameter msat) {
   const int idx = blockIdx.x * blockDim.x + threadIdx.x;
@@ -60,6 +64,9 @@ __global__ void k_dynamicMagnetoelasticField(CuField hField,
     return;
   }
 
+  real lambda100 = -2 / 3 * B1.valueAt(idx) / (C11.valueAt(idx) - C12.valueAt(idx));
+  real lambda111 = -B2.valueAt(idx) / (3 * C44.valueAt(idx));
+
   int ip1, ip2;
   for (int i = 0; i < 3; i++) {
     ip1 = i + 1;
@@ -72,14 +79,11 @@ __global__ void k_dynamicMagnetoelasticField(CuField hField,
 
     hField.setValueInCell(
         idx, i,
-        -2 / msat.valueAt(idx) *
-            ((B1.valueAt(idx) * strain.valueAt(idx, i) +
-              BChiral.valueAt(idx) *
-                  (-strain.valueAt(idx, ip1) + strain.valueAt(idx, ip2))) *
-                 mField.valueAt(idx, i) +
-             B2.valueAt(idx) *
-                 (strain.valueAt(idx, i + ip1 + 2) * mField.valueAt(idx, ip1) +
-                  strain.valueAt(idx, i + ip2 + 2) * mField.valueAt(idx, ip2))));
+        3 / msat.valueAt(idx) *
+            ((lambda100 * stress.valueAt(idx, i) * mField.valueAt(idx, i) +
+              lambda111 *
+                  (stress.valueAt(idx, i + ip1 + 2) * mField.valueAt(idx, ip1) +
+                   stress.valueAt(idx, i + ip2 + 2) * mField.valueAt(idx, ip2)))));
   }
 }
 
@@ -136,6 +140,9 @@ Field evalMagnetoelasticField(const Ferromagnet* magnet) {
   CuField mField = magnet->magnetization()->field().cu();
   CuParameter B1 = magnet->B1.cu();
   CuParameter B2 = magnet->B2.cu();
+  CuParameter C11 = magnet->C11.cu();
+  CuParameter C12 = magnet->C12.cu();
+  CuParameter C44 = magnet->C44.cu();
   CuParameter BChiral = magnet->BChiral.cu();
   CuParameter msat = magnet->msat.cu();
 
@@ -158,15 +165,15 @@ Field evalMagnetoelasticField(const Ferromagnet* magnet) {
   }
 
   // otherwise use dynamic strain
-  Field strain;
+  Field stress;
   if (magnet->isSublattice()) {  // use strain from host
-    strain = evalStrainTensor(magnet->hostMagnet()).center();
+    stress = evalStressTensor(magnet->hostMagnet()).center();
   } else {  // independent magnet
-    strain = evalStrainTensor(magnet).center();
+    stress = evalStressTensor(magnet).center();
   }
 
-  cudaLaunch(ncells, k_dynamicMagnetoelasticField, hField.cu(), mField, strain.cu(), B1,
-             B2, BChiral, msat);
+  cudaLaunch(ncells, k_dynamicMagnetoelasticField, hField.cu(), mField, stress.cu(), B1,
+             B2, C11, C12, C44, BChiral, msat);
   return hField;
 }
 
