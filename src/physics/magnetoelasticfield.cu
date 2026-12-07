@@ -64,8 +64,8 @@ __global__ void k_dynamicMagnetoelasticField(CuField hField,
     return;
   }
 
-  real lambda100 = -2 / 3 * B1.valueAt(idx) / (C11.valueAt(idx) - C12.valueAt(idx));
-  real lambda111 = -B2.valueAt(idx) / (3 * C44.valueAt(idx));
+  real lambda100 = -2. / 3. * B1.valueAt(idx) / (C11.valueAt(idx) - C12.valueAt(idx));
+  real lambda111 = -B2.valueAt(idx) / (3. * C44.valueAt(idx));
 
   int ip1, ip2;
   for (int i = 0; i < 3; i++) {

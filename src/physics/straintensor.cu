@@ -163,8 +163,8 @@ __global__ void k_StaggeredMagneticStrainTensor(CuField strain,
   const int3 zero = {0, 0, 0};
   const int3 coo = grid.index2coord(idx);
 
-  real lambda100 = -2 / 3 * B1.valueAt(idx) / (C11.valueAt(idx) - C12.valueAt(idx));
-  real lambda111 = -B2.valueAt(idx) / (3 * C44.valueAt(idx));
+  real lambda100 = -2. / 3. * B1.valueAt(idx) / (C11.valueAt(idx) - C12.valueAt(idx));
+  real lambda111 = -B2.valueAt(idx) / (3. * C44.valueAt(idx));
 
   for (int i = 0; i < 3; i++) {
     int3 ip1 = ip1_arr[i];  // transl in direction +i
@@ -173,7 +173,7 @@ __global__ void k_StaggeredMagneticStrainTensor(CuField strain,
       strain.setValueInCell(idx, i, 0);
     }
     strain.setValueInCell(
-        idx, i, 3 / 2 * lambda100 * (m.valueAt(coo, i) * m.valueAt(coo, i) - 1 / 3));
+        idx, i, 3. / 2. * lambda100 * (m.valueAt(coo, i) * m.valueAt(coo, i) - 1 / 3));
   }
 
   for (int i = 0; i < 3; i++) {
@@ -185,13 +185,13 @@ __global__ void k_StaggeredMagneticStrainTensor(CuField strain,
       real value = 0;
       int factor = 0;
       for (int k = 0; k < 4; k++) {
-        if (!strain.cellInGeometry(nodes[k])) {
+        if (!m.cellInGeometry(nodes[k])) {
           continue;
         }
         value += m.valueAt(nodes[k], i) * m.valueAt(nodes[k], j);
         factor += 1;
       }
-      strain.setValueInCell(idx, 3 + i, 1 / factor * lambda111 * value);
+      strain.setValueInCell(idx, 2 + j + i, real(1) / real(factor) * lambda111 * value);
     }
   }
 }
