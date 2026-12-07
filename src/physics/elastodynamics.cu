@@ -26,19 +26,6 @@ Field evalEffectiveBodyForce(const Magnet* magnet) {
   if (!magnet->externalBodyForce.assuredZero())
     fField += magnet->externalBodyForce;
 
-  if (auto host = magnet->asHost()) {
-    // add magnetoelastic force of all sublattices
-    for (const Ferromagnet* sub : host->sublattices()) {
-      if (!magnetoelasticAssuredZero(sub))
-        fField += evalMagnetoelasticForce(sub);
-    }
-  } else {
-    // add magnetoelastic force of independent ferromagnet
-    const Ferromagnet* fm = magnet->asFM();
-    if (!magnetoelasticAssuredZero(fm))
-      fField += evalMagnetoelasticForce(fm);
-  }
-
   return fField;
 }
 
