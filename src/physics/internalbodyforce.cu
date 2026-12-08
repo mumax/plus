@@ -78,8 +78,8 @@ __global__ void k_2DStaggeredInternalBodyForce(CuField fField,
               ws[j] * (stressTensor.valueAt(coo_jp1, 3) - stressTensor.valueAt(coo, 3));
 
           // sigam_xz and sigma_yz
-          f[2] += ws[2] * (stressTensor.valueAt(coo_jp1, i + 4) -
-                           stressTensor.valueAt(coo, i + 4));
+          f[2] += ws[j] * (stressTensor.valueAt(coo_jp1, j + 4) -
+                           stressTensor.valueAt(coo, j + 4));
         }
       }
     }

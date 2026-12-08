@@ -52,7 +52,7 @@ __global__ void k_2DStaggeredElasticStress(CuField stressTensor,
       sigma_BCTrue[i + 1] = true;
     } else if (!system.inGeometry(coo_im1)) {
       sigma_BC[i + 1] = -traction.getSide(i, -1).valueAt(idx, 2);
-      sigma_BC[0] -= traction.getSide(i, 1).valueAt(idx, 1 - i);
+      sigma_BC[0] -= traction.getSide(i, -1).valueAt(idx, 1 - i);
       sigma_BCTrue[0] = true;
       sigma_BCTrue[i + 1] = true;
     }
