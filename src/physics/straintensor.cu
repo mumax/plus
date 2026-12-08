@@ -159,41 +159,46 @@ __global__ void k_StaggeredMagneticStrainTensor(CuField strain,
   const int3 ssize = strain.system.grid.size();
   const int sz[3] = {ssize.x, ssize.y, ssize.z};
   const int3 im1_arr[3] = {int3{-1, 0, 0}, int3{0, -1, 0}, int3{0, 0, -1}};
-  const int3 ip1_arr[3] = {int3{1, 0, 0}, int3{0, 1, 0}, int3{0, 0, 1}};
   const int3 zero = {0, 0, 0};
   const int3 coo = grid.index2coord(idx);
 
   real lambda100 = -2. / 3. * B1.valueAt(idx) / (C11.valueAt(idx) - C12.valueAt(idx));
   real lambda111 = -B2.valueAt(idx) / (3. * C44.valueAt(idx));
 
-  for (int i = 0; i < 3; i++) {
-    int3 ip1 = ip1_arr[i];  // transl in direction +i
-    int3 coo_ip1 = mastergrid.wrap(coo + ip1);
-    if (!strain.cellInGeometry(coo_ip1) && sz[i] > 1) {
-      strain.setValueInCell(idx, i, 0);
+  // Normal components live at the cell centers. The staggered grid has one extra node
+  // (right/top/back) that is not a cell of m: read m through the periodic image and
+  // only if that cell exists, otherwise m.valueAt reads past the end of its buffer.
+  {
+    const int3 cell = mastergrid.wrap(coo);
+    const bool inM = m.cellInGeometry(cell);
+    for (int i = 0; i < 3; i++) {
+      real value = 0;
+      if (inM) {
+        const real mi = m.valueAt(cell, i);
+        value = 3. / 2. * lambda100 * (mi * mi - 1. / 3.);
+      }
+      strain.setValueInCell(idx, i, value);
     }
-    strain.setValueInCell(
-        idx, i,
-        3. / 2. * lambda100 * (m.valueAt(coo, i) * m.valueAt(coo, i) - 1. / 3.));
   }
 
+  // Shear components live at the nodes: average m_i m_j over the (up to) 4 cells
+  // that touch this node. Component order is xy=3, xz=4, yz=5 (2 + i + j).
   for (int i = 0; i < 3; i++) {
     for (int j = i + 1; j < 3; j++) {
       const int3 di = (sz[i] > 1) ? im1_arr[i] : zero;
       const int3 dj = (sz[j] > 1) ? im1_arr[j] : zero;
-      const int3 nodes[4] = {coo, mastergrid.wrap(coo + di), mastergrid.wrap(coo + dj),
-                             mastergrid.wrap(coo + di + dj)};
+      const int3 nodes[4] = {coo, coo + di, coo + dj, coo + di + dj};
       real value = 0;
       int factor = 0;
       for (int k = 0; k < 4; k++) {
-        if (!m.cellInGeometry(nodes[k])) {
+        const int3 cell = mastergrid.wrap(nodes[k]);  // periodic image first
+        if (!m.cellInGeometry(cell))                  // then check m's own grid
           continue;
-        }
-        value += m.valueAt(nodes[k], i) * m.valueAt(nodes[k], j);
+        value += m.valueAt(cell, i) * m.valueAt(cell, j);
         factor += 1;
       }
-      strain.setValueInCell(idx, 2 + j + i,
-                            real(1) / real(factor) * 3. / 2. * lambda111 * value);
+      strain.setValueInCell(idx, 2 + i + j,
+                            factor > 0 ? 3. / 2. * lambda111 * value / factor : 0.0);
     }
   }
 }
