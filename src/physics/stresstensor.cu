@@ -81,7 +81,7 @@ __global__ void k_2DStaggeredElasticStress(CuField stressTensor,
   }
 }
 
-Field evalElasticStress(const Ferromagnet* magnet, const Field* inputStrain) {
+Field evalElasticStress(const Magnet* magnet, const Field* inputStrain) {
   Field stressTensor(magnet->staggeredSystem(), 6);
   if (elasticityAssuredZero(magnet)) {
     stressTensor.makeZero();
@@ -200,7 +200,7 @@ bool stressTensorAssuredZero(const Magnet* magnet) {
 
 Field evalStressTensor(const Magnet* magnet, const Field* inputStrain) {
   Field stressTensor =
-      evalElasticStress(magnet->asFM(), inputStrain);  // elastic stress or safely 0
+      evalElasticStress(magnet, inputStrain);  // elastic stress or safely 0
   if (!viscousDampingAssuredZero(magnet))
     stressTensor += evalViscousStress(magnet);
 

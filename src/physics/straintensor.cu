@@ -203,9 +203,12 @@ __global__ void k_StaggeredMagneticStrainTensor(CuField strain,
   }
 }
 
-// todo: this is only a Ferromagnet!
 Field evalMagneticStrainTensor(const Ferromagnet* magnet) {
-  Field magneticStrain(magnet->staggeredSystem(), 6);
+  std::shared_ptr<const System> sys = magnet->isSublattice()
+                                          ? magnet->hostMagnet()->staggeredSystem()
+                                          : magnet->staggeredSystem();
+  Field magneticStrain(sys, 6);
+
   if (strainTensorAssuredZero(magnet)) {  // todo: better assuredzero
     magneticStrain.makeZero();
     return magneticStrain;
@@ -235,16 +238,27 @@ FM_FieldQuantity magneticStrainTensorQuantity(const Ferromagnet* magnet) {
 
 // --------------------------
 // elastic strain
-Field evalElsaticStrainTensor(const Ferromagnet* magnet) {
+Field evalElsaticStrainTensor(const Magnet* magnet) {
   Field totalStrain = evalStrainTensor(magnet);
-  Field magneticStrain = evalMagneticStrainTensor(magnet);
+  Field magneticStrain(magnet->staggeredSystem(), 6);
+
+  if (auto host = magnet->asHost()) {
+    // add magnetoelastic force of all sublattices
+    for (const Ferromagnet* sub : host->sublattices()) {
+      magneticStrain += evalMagneticStrainTensor(sub);
+    }
+  } else {
+    // add magnetoelastic force of independent ferromagnet
+    const Ferromagnet* fm = magnet->asFM();
+    magneticStrain = evalMagneticStrainTensor(fm);
+  }
 
   Field elasticStrain = add(1, totalStrain, -1, magneticStrain);
   return elasticStrain;
 }
 
-FM_FieldQuantity elasticStrainTensorQuantity(const Ferromagnet* magnet) {
-  return FM_FieldQuantity(
+M_FieldQuantity elasticStrainTensorQuantity(const Magnet* magnet) {
+  return M_FieldQuantity(
       magnet, evalElsaticStrainTensor, 6, "magnetic_strain_tensor", "",
       [](const Magnet*) { return false; }, magnet->staggeredSystem());
 }

@@ -11,7 +11,7 @@ Field evalStrainTensor(const Magnet*);
 Field evalStrainRate(const Magnet*);
 
 Field evalMagneticStrainTensor(const Ferromagnet*);
-Field evalElsaticStrainTensor(const Ferromagnet*);
+Field evalElsaticStrainTensor(const Magnet*);
 
 // Strain tensor quantity with 6 symmetric strain components
 // [εxx, εyy, εzz, εxy, εxz, εyz],
@@ -22,4 +22,4 @@ M_FieldQuantity strainTensorQuantity(const Magnet*);
 M_FieldQuantity strainRateQuantity(const Magnet*);
 
 FM_FieldQuantity magneticStrainTensorQuantity(const Magnet*);
-FM_FieldQuantity elsaticStrainTensorQuantity(const Magnet*);
+M_FieldQuantity elsaticStrainTensorQuantity(const Magnet*);
