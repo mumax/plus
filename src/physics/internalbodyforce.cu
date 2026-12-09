@@ -40,6 +40,11 @@ __global__ void k_2DStaggeredInternalBodyForce(CuField fField,
   const int3 ip1_arr[3] = {int3{1, 0, 0}, int3{0, 1, 0}, int3{0, 0, 1}};
   const int3 coo = grid.index2coord(idx);
 
+  const int3 tg = traction.posXside.system.grid.size();  // centered grid size
+  const int3 o = traction.posXside.system.grid.origin();
+  const int3 tcoo = int3{min(coo.x, o.x + tg.x - 1), min(coo.y, o.y + tg.y - 1),
+                         min(coo.z, o.z + tg.z - 1)};
+
   real f[3] = {0, 0, 0};  // elastic force vector
   for (int i = 0; i < 2; i++) {
     for (int j = 0; j < 2; j++) {
@@ -57,10 +62,10 @@ __global__ void k_2DStaggeredInternalBodyForce(CuField fField,
         if (!jm1_inGeo) {  // "left" boundary
           f[i] += 2 * ws[i] *
                   (stressTensor.valueAt(coo, i) +
-                   traction.getSide(i, -1).valueAt(idx, i));  // -- = +
-        } else if (!jp1_inGeo) {                              // "right" boundary
+                   traction.getSide(i, -1).valueAt(tcoo, i));  // -- = +
+        } else if (!jp1_inGeo) {                               // "right" boundary
           f[i] += 2 * ws[i] *
-                  (traction.getSide(i, 1).valueAt(idx, i) -
+                  (traction.getSide(i, 1).valueAt(tcoo, i) -
                    stressTensor.valueAt(coo_jm1, i));
         } else {
           // 111, ε ~ h^2

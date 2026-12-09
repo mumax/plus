@@ -241,6 +241,7 @@ FM_FieldQuantity magneticStrainTensorQuantity(const Ferromagnet* magnet) {
 Field evalElsaticStrainTensor(const Magnet* magnet) {
   Field totalStrain = evalStrainTensor(magnet);
   Field magneticStrain(magnet->staggeredSystem(), 6);
+  magneticStrain.makeZero();
 
   if (auto host = magnet->asHost()) {
     // add magnetoelastic force of all sublattices
