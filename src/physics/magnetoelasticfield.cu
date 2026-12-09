@@ -140,9 +140,6 @@ Field evalMagnetoelasticField(const Ferromagnet* magnet) {
   CuField mField = magnet->magnetization()->field().cu();
   CuParameter B1 = magnet->B1.cu();
   CuParameter B2 = magnet->B2.cu();
-  CuParameter C11 = magnet->C11.cu();
-  CuParameter C12 = magnet->C12.cu();
-  CuParameter C44 = magnet->C44.cu();
   CuParameter BChiral = magnet->BChiral.cu();
   CuParameter msat = magnet->msat.cu();
 
@@ -171,6 +168,10 @@ Field evalMagnetoelasticField(const Ferromagnet* magnet) {
   } else {  // independent magnet
     stress = evalStressTensor(magnet).center();
   }
+
+  CuParameter C11 = magnet->hostMagnet()->C11.cu();
+  CuParameter C12 = magnet->hostMagnet()->C12.cu();
+  CuParameter C44 = magnet->hostMagnet()->C44.cu();
 
   cudaLaunch(ncells, k_dynamicMagnetoelasticField, hField.cu(), mField, stress.cu(), B1,
              B2, C11, C12, C44, BChiral, msat);
