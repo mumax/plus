@@ -1,4 +1,5 @@
 import os
+
 os.environ["GPU_ABORT"] = "OFF"  # make GPU out-of-memory a catchable RuntimeError instead of aborting
 
 import argparse
@@ -75,7 +76,10 @@ def read_runs(path):
 def simple_bench(grid, nsteps=100):
     """Returns the walltime of a simple simulation using the specified grid
     and number of steps"""
-    from mumaxplus import Ferromagnet, World  # imported lazily so the parent never initializes CUDA
+    from mumaxplus import (  # imported lazily so the parent never initializes CUDA
+        Ferromagnet,
+        World,
+    )
 
     world = World((4e-9, 4e-9, 4e-9))
 
@@ -119,7 +123,7 @@ def run_benchmark(nsteps=100):
             except RuntimeError:
                 print(f"GPU out of memory for {grid.ncells} cells.")
                 break
-            throughput = grid.ncells * nsteps / walltime
+            throughput = 6 * grid.ncells * nsteps / walltime  # 6 are the number of torque evaluations in Fehlberg
             print("{:>10} {:>10.5f} {:>12.3E}".format(grid.ncells, walltime, throughput), flush=True)
             with open("bench.txt", "a") as file:
                 file.write(f"{grid.ncells}    {walltime * 1e3}    {throughput}    {gpu_name}\n")
