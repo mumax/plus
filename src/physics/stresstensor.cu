@@ -39,6 +39,11 @@ __global__ void k_2DStaggeredElasticStress(CuField stressTensor,
   real sigma_BC[3] = {0, 0, 0};  // sigma_xy, sigma_xz, sigma_yz
   bool sigma_BCTrue[3] = {false, false, false};
 
+  const int3 tg = traction.posXside.system.grid.size();  // centered grid size
+  const int3 o = traction.posXside.system.grid.origin();
+  const int3 tcoo = int3{min(coo.x, o.x + tg.x - 1), min(coo.y, o.y + tg.y - 1),
+                         min(coo.z, o.z + tg.z - 1)};
+
   for (int i = 0; i < 2; i++) {
     int3 ip1 = ip1_arr[i];  // transl in direction +i
     int3 im1 = im1_arr[i];  // transl in direction -i
@@ -46,13 +51,13 @@ __global__ void k_2DStaggeredElasticStress(CuField stressTensor,
     int3 coo_im1 = mastergrid.wrap(coo + im1);
 
     if (!system.inGeometry(coo_ip1)) {
-      sigma_BC[i + 1] = traction.getSide(i, 1).valueAt(idx, 2);
-      sigma_BC[0] += traction.getSide(i, 1).valueAt(idx, 1 - i);
+      sigma_BC[i + 1] = traction.getSide(i, 1).valueAt(tcoo, 2);
+      sigma_BC[0] += traction.getSide(i, 1).valueAt(tcoo, 1 - i);
       sigma_BCTrue[0] = true;
       sigma_BCTrue[i + 1] = true;
     } else if (!system.inGeometry(coo_im1)) {
-      sigma_BC[i + 1] = -traction.getSide(i, -1).valueAt(idx, 2);
-      sigma_BC[0] -= traction.getSide(i, -1).valueAt(idx, 1 - i);
+      sigma_BC[i + 1] = -traction.getSide(i, -1).valueAt(tcoo, 2);
+      sigma_BC[0] -= traction.getSide(i, -1).valueAt(tcoo, 1 - i);
       sigma_BCTrue[0] = true;
       sigma_BCTrue[i + 1] = true;
     }
