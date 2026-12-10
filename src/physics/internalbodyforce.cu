@@ -45,20 +45,23 @@ __global__ void k_2DStaggeredInternalBodyForce(CuField fField,
   const int3 tcoo = int3{min(coo.x, o.x + tg.x - 1), min(coo.y, o.y + tg.y - 1),
                          min(coo.z, o.z + tg.z - 1)};
 
-  real f[3] = {0, 0, 0};  // elastic force vector
-  for (int i = 0; i < 2; i++) {
-    for (int j = 0; j < 2; j++) {
-      // translate in direction j
-      int3 jm1 = im1_arr[j];  // transl in direction -i
-      int3 jp1 = ip1_arr[j];  // transl in direction +i
+  // Active dimensions: a dimension with only one cell is not simulated
+  const int3 ms = mastergrid.size();
+  const int msize[3] = {ms.x, ms.y, ms.z};
 
-      int3 coo_jm1 = mastergrid.wrap(coo + jm1);
-      int3 coo_jp1 = mastergrid.wrap(coo + jp1);
+  real f[3] = {0, 0, 0};           // elastic force vector
+  for (int i = 0; i < 3; i++) {    // force component
+    for (int j = 0; j < 3; j++) {  // derivative direction
+      if (msize[j] <= 1)
+        continue;  // no derivative along an inactive dimension
 
-      bool jm1_inGeo = system.inGeometry(coo_jm1);
-      bool jp1_inGeo = system.inGeometry(coo_jp1);
+      const int3 coo_jm1 = mastergrid.wrap(coo + im1_arr[j]);
+      const int3 coo_jp1 = mastergrid.wrap(coo + ip1_arr[j]);
+      const bool jm1_inGeo = system.inGeometry(coo_jm1);
+      const bool jp1_inGeo = system.inGeometry(coo_jp1);
 
       if (i == j) {
+        // Normal stress: d_i sigma_ii
         if (!jm1_inGeo) {  // "left" boundary
           f[i] += 2 * ws[i] *
                   (stressTensor.valueAt(coo, i) +
@@ -73,19 +76,14 @@ __global__ void k_2DStaggeredInternalBodyForce(CuField fField,
               ws[i] * (stressTensor.valueAt(coo, i) - stressTensor.valueAt(coo_jm1, i));
         }
       } else {
-        if (!jp1_inGeo) {  // Nothing at i+1 means we are *already* outside the magnet
+        // Shear stress: d_j sigma_ij
+        if (!jp1_inGeo) {  // Nothing at j+1 means we are *already* outside the magnet
           f[i] = 0.;
-          f[2] = 0.;
           break;
-        } else {
-          // sigma_xy
-          f[i] +=
-              ws[j] * (stressTensor.valueAt(coo_jp1, 3) - stressTensor.valueAt(coo, 3));
-
-          // sigam_xz and sigma_yz
-          f[2] += ws[j] * (stressTensor.valueAt(coo_jp1, j + 4) -
-                           stressTensor.valueAt(coo, j + 4));
         }
+        const int s = i + j + 2;  // (0,1)->3 xy, (0,2)->4 xz, (1,2)->5 yz
+        f[i] +=
+            ws[j] * (stressTensor.valueAt(coo_jp1, s) - stressTensor.valueAt(coo, s));
       }
     }
   }
