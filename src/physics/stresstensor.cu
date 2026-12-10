@@ -12,13 +12,13 @@
 
 // Are these BC correct?
 // All cell indices are taken in the staggered grid, not the actual grid.
-__global__ void k_2DStaggeredElasticStress(CuField stressTensor,
-                                           const CuField strain,
-                                           const CuBoundaryTraction traction,
-                                           const CuParameter C11,
-                                           const CuParameter C12,
-                                           const CuParameter C44,
-                                           const Grid mastergrid) {
+__global__ void k_StaggeredElasticStress(CuField stressTensor,
+                                         const CuField strain,
+                                         const CuBoundaryTraction traction,
+                                         const CuParameter C11,
+                                         const CuParameter C12,
+                                         const CuParameter C44,
+                                         const Grid mastergrid) {
   const int idx = blockIdx.x * blockDim.x + threadIdx.x;
   const CuSystem system = stressTensor.system;
   const Grid grid = system.grid;
@@ -44,22 +44,32 @@ __global__ void k_2DStaggeredElasticStress(CuField stressTensor,
   const int3 tcoo = int3{min(coo.x, o.x + tg.x - 1), min(coo.y, o.y + tg.y - 1),
                          min(coo.z, o.z + tg.z - 1)};
 
-  for (int i = 0; i < 2; i++) {
-    int3 ip1 = ip1_arr[i];  // transl in direction +i
-    int3 im1 = im1_arr[i];  // transl in direction -i
-    int3 coo_ip1 = mastergrid.wrap(coo + ip1);
-    int3 coo_im1 = mastergrid.wrap(coo + im1);
+  // Active dimensions: a dimension with only one cell is not simulated
+  const int3 ms = mastergrid.size();
+  const int msize[3] = {ms.x, ms.y, ms.z};
 
-    if (!system.inGeometry(coo_ip1)) {
-      sigma_BC[i + 1] = traction.getSide(i, 1).valueAt(tcoo, 2);
-      sigma_BC[0] += traction.getSide(i, 1).valueAt(tcoo, 1 - i);
-      sigma_BCTrue[0] = true;
-      sigma_BCTrue[i + 1] = true;
-    } else if (!system.inGeometry(coo_im1)) {
-      sigma_BC[i + 1] = -traction.getSide(i, -1).valueAt(tcoo, 2);
-      sigma_BC[0] -= traction.getSide(i, -1).valueAt(tcoo, 1 - i);
-      sigma_BCTrue[0] = true;
-      sigma_BCTrue[i + 1] = true;
+  for (int d = 0; d < 3; d++) {
+    if (msize[d] <= 1)
+      continue;  // inactive dimension (1D / 2D cases)
+
+    const int3 coo_ip1 = mastergrid.wrap(coo + ip1_arr[d]);
+    const int3 coo_im1 = mastergrid.wrap(coo + im1_arr[d]);
+
+    int sgn;
+    if (!system.inGeometry(coo_ip1))
+      sgn = 1;
+    else if (!system.inGeometry(coo_im1))
+      sgn = -1;
+    else
+      continue;  // no boundary in this direction
+
+    // Face with normal d: traction component j gives shear d + j - 1
+    for (int j = 0; j < 3; j++) {
+      if (j == d)
+        continue;  // xx, yy, zz
+      const int s = d + j - 1;
+      sigma_BC[s] += sgn * traction.getSide(d, sgn).valueAt(tcoo, j);
+      sigma_BCTrue[s] = true;
     }
   }
 
@@ -102,8 +112,8 @@ Field evalElasticStress(const Magnet* magnet, const Field* inputStrain) {
 
   Field strain = inputStrain ? *inputStrain : evalElsaticStrainTensor(magnet);
 
-  cudaLaunch(ncells, k_2DStaggeredElasticStress, stressTensor.cu(), strain.cu(),
-             traction, C11, C12, C44, mastergrid);
+  cudaLaunch(ncells, k_StaggeredElasticStress, stressTensor.cu(), strain.cu(), traction,
+             C11, C12, C44, mastergrid);
   return stressTensor;
 }
 
@@ -166,7 +176,7 @@ Field evalViscousStress(const Magnet* magnet) {
     Grid mastergrid = magnet->world()->mastergrid();
 
     // same mathematics
-    cudaLaunch(ncells, k_2DStaggeredElasticStress, stressTensor.cu(), strainRate.cu(),
+    cudaLaunch(ncells, k_StaggeredElasticStress, stressTensor.cu(), strainRate.cu(),
                traction, eta11, eta12, eta44, mastergrid);
 
   } else {  // or use stiffness tensor multiplied by rayleigh damping stiffness
@@ -179,7 +189,7 @@ Field evalViscousStress(const Magnet* magnet) {
     Grid mastergrid = magnet->world()->mastergrid();
 
     // same mathematics
-    cudaLaunch(ncells, k_2DStaggeredElasticStress, stressCu, strainRate.cu(), traction,
+    cudaLaunch(ncells, k_StaggeredElasticStress, stressCu, strainRate.cu(), traction,
                C11, C12, C44, mastergrid);
 
     // use linearity, multiply at the end
