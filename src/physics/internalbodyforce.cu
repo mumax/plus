@@ -17,11 +17,11 @@ __device__ int3 tensorRowComps(int row) {
 }
 
 // All cell indices are taken in the staggered grid, not the actual grid.
-__global__ void k_2DStaggeredInternalBodyForce(CuField fField,
-                                               const CuField stressTensor,
-                                               const CuBoundaryTraction traction,
-                                               const real3 w,  // 1 / cellsize
-                                               const Grid mastergrid) {
+__global__ void k_StaggeredInternalBodyForce(CuField fField,
+                                             const CuField stressTensor,
+                                             const CuBoundaryTraction traction,
+                                             const real3 w,  // 1 / cellsize
+                                             const Grid mastergrid) {
   const int idx = blockIdx.x * blockDim.x + threadIdx.x;
   const CuSystem system = fField.system;
   const Grid grid = system.grid;
@@ -103,7 +103,7 @@ Field evalInternalBodyForce(const Magnet* magnet) {
   real3 w = 1. / magnet->cellsize();
   Grid mastergrid = magnet->world()->mastergrid();
 
-  cudaLaunch(ncells, k_2DStaggeredInternalBodyForce, fField.cu(), stressTensor.cu(),
+  cudaLaunch(ncells, k_StaggeredInternalBodyForce, fField.cu(), stressTensor.cu(),
              traction, w, mastergrid);
 
   return fField;
