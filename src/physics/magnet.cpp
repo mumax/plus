@@ -29,10 +29,7 @@ Magnet::Magnet(std::shared_ptr<System> system_ptr, std::string name)
       C44(system(), 0.0, name + ":C44", "N/m2"),
       eta(system(), 0.0, name + ":eta", "kg/m3s"),
       // Damping ratio of 5% at 1 THz
-      stiffnessDamping(system(),
-                       5e-14 / 3.1415926535897931,
-                       name + ":stiffness_damping",
-                       "s"),
+      stiffnessDamping(system(), 0, name + ":stiffness_damping", "s"),
       eta11(system(), 0.0, name + ":eta11", "Pa s"),
       eta12(system(), 0.0, name + ":eta12", "Pa s"),
       eta44(system(), 0.0, name + ":eta44", "Pa s"),

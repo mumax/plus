@@ -355,11 +355,12 @@ class Magnet(ABC):
     def stiffness_damping(self) -> Parameter:
         """Rayleigh damping stiffness coefficient β (s).
 
-        Default = 0.05 / (1e12 * pi) s.
+        Default = 0.
 
-        This corresponds to a damping ratio of 5% at a frequency of 1 THz.
-        This is meant to stabilize the high frequency modes, with a typical
-        wavelength of only a few cellsizes in length.
+        This damping can be used to stabilize the high frequency modes, with a typical
+        wavelength of only a few cellsizes in length. For example a value of
+        0.05 / (1e12 * pi) s corresponds to a damping ratio of 5% at a frequency of
+        1 THz.
 
         The viscosity tensor η is assumed to be proportional to the stiffness
         tensor C, with this coefficient β as the proportionality constant.
