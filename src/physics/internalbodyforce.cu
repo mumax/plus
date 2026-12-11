@@ -47,7 +47,8 @@ __global__ void k_StaggeredInternalBodyForce(CuField fField,
 
   // Active dimensions: a dimension with only one cell is not simulated
   const int3 ms = mastergrid.size();
-  const int msize[3] = {ms.x, ms.y, ms.z};
+  const int msize[3] = {ms.x > 0 ? ms.x : tg.x, ms.y > 0 ? ms.y : tg.y,
+                        ms.z > 0 ? ms.z : tg.z};
 
   real f[3] = {0, 0, 0};           // elastic force vector
   for (int i = 0; i < 3; i++) {    // force component

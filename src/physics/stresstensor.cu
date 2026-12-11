@@ -46,7 +46,8 @@ __global__ void k_StaggeredElasticStress(CuField stressTensor,
 
   // Active dimensions: a dimension with only one cell is not simulated
   const int3 ms = mastergrid.size();
-  const int msize[3] = {ms.x, ms.y, ms.z};
+  const int msize[3] = {ms.x > 0 ? ms.x : tg.x, ms.y > 0 ? ms.y : tg.y,
+                        ms.z > 0 ? ms.z : tg.z};
 
   for (int d = 0; d < 3; d++) {
     if (msize[d] <= 1)
