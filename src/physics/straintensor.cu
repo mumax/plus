@@ -204,12 +204,15 @@ __global__ void k_StaggeredMagneticStrainTensor(CuField strain,
 }
 
 Field evalMagneticStrainTensor(const Ferromagnet* magnet) {
-  std::shared_ptr<const System> sys = magnet->isSublattice()
-                                          ? magnet->hostMagnet()->staggeredSystem()
-                                          : magnet->staggeredSystem();
-  Field magneticStrain(sys, 6);
+  // Elastic properties and the elastodynamics flag live on the host for sublattices.
+  // (explicit casts: HostMagnet* and Ferromagnet* have no common type in a ternary)
+  const Magnet* elastic = magnet->isSublattice()
+                              ? static_cast<const Magnet*>(magnet->hostMagnet())
+                              : static_cast<const Magnet*>(magnet);
 
-  if (strainTensorAssuredZero(magnet)) {  // todo: better assuredzero
+  Field magneticStrain(elastic->staggeredSystem(), 6);
+
+  if (strainTensorAssuredZero(elastic)) {  // checks the host's flag now
     magneticStrain.makeZero();
     return magneticStrain;
   }
@@ -218,12 +221,12 @@ Field evalMagneticStrainTensor(const Ferromagnet* magnet) {
   Grid mastergrid = magnet->world()->mastergrid();
 
   CuField m = magnet->magnetization()->field().cu();
-  CuParameter B1 = magnet->B1.cu();
+  CuParameter B1 = magnet->B1.cu();  // per sublattice
   CuParameter B2 = magnet->B2.cu();
-  CuParameter C11 = magnet->C11.cu();
-  CuParameter C12 = magnet->C12.cu();
-  CuParameter C44 = magnet->C44.cu();
   CuParameter msat = magnet->msat.cu();
+  CuParameter C11 = elastic->C11.cu();  // from the host (or itself if independent)
+  CuParameter C12 = elastic->C12.cu();
+  CuParameter C44 = elastic->C44.cu();
 
   cudaLaunch(ncells, k_StaggeredMagneticStrainTensor, magneticStrain.cu(), m, B1, B2,
              C11, C12, C44, msat, mastergrid);
