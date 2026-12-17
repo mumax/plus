@@ -4,7 +4,9 @@ add_library(physics STATIC
     afmexchange.cu
     afmexchange.hpp
     anisotropy.cu 
-    anisotropy.hpp 
+    anisotropy.hpp
+    anisotropytensor.cpp
+    anisotropytensor.hpp
     altermagnet.cpp
     altermagnet.hpp
     antiferromagnet.cpp

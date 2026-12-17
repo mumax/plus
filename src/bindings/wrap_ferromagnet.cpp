@@ -65,6 +65,7 @@ void wrap_ferromagnet(py::module& m) {
       .def_property("thermal_seed", &Ferromagnet::getThermalSeed,
                     &Ferromagnet::setThermalSeed)
       .def_readonly("dmi_tensor", &Ferromagnet::dmiTensor)
+      .def_readonly("anisotropy_tensor", &Ferromagnet::anisotropyTensor)
       .def_readonly("applied_potential", &Ferromagnet::appliedPotential)
       .def_readonly("conductivity", &Ferromagnet::conductivity)
       .def_readonly("amr_ratio", &Ferromagnet::amrRatio)

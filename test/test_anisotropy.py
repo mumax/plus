@@ -162,3 +162,36 @@ class TestCubicAnisotropy:
         wanted = compute_cubic_anisotropy_energy(self.magnet)
         relative_error = (result - wanted) / wanted
         assert relative_error < RTOL
+
+
+class TestTensorAnisotropy:
+    """Test quantities related to cubic anisotropy."""
+
+    def setup_class(self):
+        self.world = World(cellsize=(1e-9, 2e-9, 4e-9))
+        self.magnet = Ferromagnet(self.world, Grid((16, 32, 4)))
+        self.magnet.msat = 800e3
+
+    def test_anisotropy_field_random_direction(self):
+        ku1 = 4.1e6
+        rng = np.random.default_rng(1234)  # fixed seed, reproducible
+        n = rng.normal(size=3)
+        n /= np.linalg.norm(n)  # unit vector
+
+        # reference: built-in uniaxial anisotropy
+        self.magnet.ku1 = ku1
+        self.magnet.anisU = tuple(n)
+        result_ku1 = self.magnet.anisotropy_field.eval()
+
+        # same thing through the tensor: K = ku1 * n n^T
+        self.magnet.ku1 = 0
+        t = self.magnet.anisotropy_tensor
+        t.xx = ku1 * n[0] * n[0]
+        t.yy = ku1 * n[1] * n[1]
+        t.zz = ku1 * n[2] * n[2]
+        t.xy = ku1 * n[0] * n[1]
+        t.xz = ku1 * n[0] * n[2]
+        t.yz = ku1 * n[1] * n[2]
+        result_tensor = self.magnet.anisotropy_field.eval()
+
+        assert max_relative_error(result_tensor, result_ku1) < RTOL
