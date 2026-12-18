@@ -295,9 +295,9 @@ __global__ void k_tensoranisotropyEnergyDensity(CuField edens,
   for (int i = 0; i < 3; i++) {
     for (int j = i; j < 3; j++) {
       if (i == j) {
-        e += anis[i] * mField.valueAt(idx, i) * mField.valueAt(idx, i);
+        e -= anis[i] * mField.valueAt(idx, i) * mField.valueAt(idx, i);
       } else {
-        e += 2 * anis[i + j + 2] * mField.valueAt(idx, i) * mField.valueAt(idx, j);
+        e -= 2 * anis[i + j + 2] * mField.valueAt(idx, i) * mField.valueAt(idx, j);
       }
     }
   }
