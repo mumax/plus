@@ -43,9 +43,9 @@ class AnisotropyTensor:
     The anisotropy tensor :math:`D_{ijk}` is symmetric and thus can be fully described
     by only 6 elements.
 
-    :func:`DmiTensor` has 6 Parameter properties: :attr:`xx`, :attr:`yy`, :attr:`zz`,
-    :attr:`xy`, :attr:`xz` and :attr:`yz`. These 6 parameters fully define the
-    anisotropy tensor of a ferromagnet. The parameters can be set separately.
+    :func:`AnisotropyTensor` has 6 Parameter properties: :attr:`xx`, :attr:`yy`,
+    :attr:`zz`, :attr:`xy`, :attr:`xz` and :attr:`yz`. These 6 parameters fully define
+    the anisotropy tensor of a ferromagnet. The parameters can be set separately.
 
     See Also
     --------
@@ -71,7 +71,7 @@ class AnisotropyTensor:
         self._impl = impl
 
     def make_zero(self):
-        """Set all DMI parameters to zero."""
+        """Set all anisotropy tensor parameters to zero."""
         self.xx = 0.0
         self.yy = 0.0
         self.zz = 0.0

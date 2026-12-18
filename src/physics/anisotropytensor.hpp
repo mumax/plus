@@ -8,7 +8,7 @@
 
 class CuAnisotropyTensor;
 
-/** DmiTensor holds the 9 DMI parameters */
+/** AnisotropyTensor holds the 6 anisotropy tensor parameters */
 struct AnisotropyTensor {
   Parameter xx;
   Parameter yy;
@@ -17,13 +17,13 @@ struct AnisotropyTensor {
   Parameter xz;
   Parameter yz;
 
-  /** Construct the DMI tensor for a given system */
+  /** Construct the anisotropy tensor for a given system */
   explicit AnisotropyTensor(std::shared_ptr<const System> system);
 
-  /** Return CuDmiTensor */
+  /** Return CuAnisotropyTensor */
   CuAnisotropyTensor cu() const;
 
-  /** Returns true if all 9 DMI parameters are equal to zero. */
+  /** Returns true if all 6 anisotropy tensor parameters are equal to zero. */
   bool assuredZero() const;
 };
 
