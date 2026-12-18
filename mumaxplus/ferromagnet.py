@@ -5,6 +5,7 @@ import warnings
 import numpy as _np
 
 from . import _cpp
+from .anisotropytensor import AnisotropyTensor
 from .dmitensor import DmiTensor
 from .fieldquantity import FieldQuantity
 from .interparameter import InterParameter
@@ -602,6 +603,21 @@ class Ferromagnet(Magnet):
             The DMI tensor of this ferromagnet.
         """
         return DmiTensor(self._impl.dmi_tensor)
+
+    @property
+    def anisotropy_tensor(self) -> AnisotropyTensor:
+        """Get the anisotropy tensor of this Ferromagnet.
+
+        See Also
+        --------
+        AnisotropyTensor
+
+        Returns
+        -------
+        AnisotropyTensor
+            The anisotropy tensor of this ferromagnet.
+        """
+        return AnisotropyTensor(self._impl.anisotropy_tensor)
 
     @property
     def applied_potential(self) -> Parameter:

@@ -20,8 +20,13 @@ bool cubicanisotropyAssuredZero(const Ferromagnet* magnet) {
          magnet->msat.assuredZero();
 }
 
+bool tensorisotropyAssuredZero(const Ferromagnet* magnet) {
+  return magnet->anisotropyTensor.assuredZero();
+}
+
 bool anisotropyAssuredZero(const Ferromagnet* magnet) {
-  return (unianisotropyAssuredZero(magnet) && cubicanisotropyAssuredZero(magnet));
+  return (unianisotropyAssuredZero(magnet) && cubicanisotropyAssuredZero(magnet) &&
+          tensorisotropyAssuredZero(magnet));
 }
 
 __global__ void k_unianisotropyField(CuField hField,
@@ -112,6 +117,46 @@ __global__ void k_cubicanisotropyField(CuField hField,
   hField.setVectorInCell(idx, h);
 }
 
+__global__ void k_tensoranisotropyField(CuField hField,
+                                        const CuField mField,
+                                        const CuAnisotropyTensor anisTensor,
+                                        const CuParameter msat) {
+  int idx = blockIdx.x * blockDim.x + threadIdx.x;
+
+  // When outside the geometry, set to zero and return early
+  if (!hField.cellInGeometry(idx)) {
+    if (hField.cellInGrid(idx))
+      hField.setVectorInCell(idx, real3{0, 0, 0});
+    return;
+  }
+
+  if (msat.valueAt(idx) == 0.) {
+    hField.setVectorInCell(idx, real3{0, 0, 0});
+    return;
+  }
+
+  real anis[6] = {anisTensor.xx.valueAt(idx), anisTensor.yy.valueAt(idx),
+                  anisTensor.zz.valueAt(idx), anisTensor.xy.valueAt(idx),
+                  anisTensor.xz.valueAt(idx), anisTensor.yz.valueAt(idx)};
+
+  int ip1, ip2;
+  for (int i = 0; i < 3; i++) {
+    ip1 = i + 1;
+    ip2 = i + 2;
+    // If they exceed 3, loop around
+    if (ip1 >= 3)
+      ip1 -= 3;
+    if (ip2 >= 3)
+      ip2 -= 3;
+
+    hField.setValueInCell(idx, i,
+                          2 / msat.valueAt(idx) *
+                              (anis[i] * mField.valueAt(idx, i) +
+                               anis[i + ip1 + 2] * mField.valueAt(idx, ip1) +
+                               anis[i + ip2 + 2] * mField.valueAt(idx, ip2)));
+  }
+}
+
 Field evalAnisotropyField(const Ferromagnet* magnet) {
   Field result(magnet->system(), 3);
 
@@ -138,6 +183,9 @@ Field evalAnisotropyField(const Ferromagnet* magnet) {
     auto kc3 = magnet->kc3.cu();
     cudaLaunch(ncells, k_cubicanisotropyField, h, m, anisC1, anisC2, kc1, kc2, kc3,
                msat);
+  } else if (!tensorisotropyAssuredZero(magnet)) {
+    CuAnisotropyTensor anisTensor = magnet->anisotropyTensor.cu();
+    cudaLaunch(ncells, k_tensoranisotropyField, h, m, anisTensor, msat);
   }
   return result;
 }
@@ -221,6 +269,41 @@ __global__ void k_cubanisotropyEnergyDensity(CuField edens,
   edens.setValueInCell(idx, 0, e);
 }
 
+__global__ void k_tensoranisotropyEnergyDensity(CuField edens,
+                                                const CuField mField,
+                                                const CuAnisotropyTensor anisTensor,
+                                                const CuParameter msat) {
+  int idx = blockIdx.x * blockDim.x + threadIdx.x;
+
+  // When outside the geometry, set to zero and return early
+  if (!edens.cellInGeometry(idx)) {
+    if (edens.cellInGrid(idx)) {
+      edens.setValueInCell(idx, 0, 0.0);
+    }
+    return;
+  }
+
+  if (msat.valueAt(idx) == 0.0) {
+    edens.setValueInCell(idx, 0, 0.0);
+    return;
+  }
+
+  real anis[6] = {anisTensor.xx.valueAt(idx), anisTensor.yy.valueAt(idx),
+                  anisTensor.zz.valueAt(idx), anisTensor.xy.valueAt(idx),
+                  anisTensor.xz.valueAt(idx), anisTensor.yz.valueAt(idx)};
+  real e = 0.0;
+  for (int i = 0; i < 3; i++) {
+    for (int j = i; j < 3; j++) {
+      if (i == j) {
+        e -= anis[i] * mField.valueAt(idx, i) * mField.valueAt(idx, i);
+      } else {
+        e -= 2 * anis[i + j + 2] * mField.valueAt(idx, i) * mField.valueAt(idx, j);
+      }
+    }
+  }
+  edens.setValueInCell(idx, 0, e);
+}
+
 Field evalAnisotropyEnergyDensity(const Ferromagnet* magnet) {
   Field edens(magnet->system(), 1);
 
@@ -248,12 +331,15 @@ Field evalAnisotropyEnergyDensity(const Ferromagnet* magnet) {
     auto kc3 = magnet->kc3.cu();
     cudaLaunch(ncells, k_cubanisotropyEnergyDensity, e, m, anisC1, anisC2, kc1, kc2,
                kc3, msat);
+  } else if (!tensorisotropyAssuredZero(magnet)) {
+    CuAnisotropyTensor anisTensor = magnet->anisotropyTensor.cu();
+    cudaLaunch(ncells, k_tensoranisotropyEnergyDensity, e, m, anisTensor, msat);
   }
   return edens;
 }
 
 real evalAnisotropyEnergy(const Ferromagnet* magnet) {
-  if (unianisotropyAssuredZero(magnet) && cubicanisotropyAssuredZero(magnet))
+  if (anisotropyAssuredZero(magnet))
     return 0;
 
   real edens = anisotropyEnergyDensityQuantity(magnet).average()[0];

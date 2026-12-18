@@ -9,6 +9,7 @@
 #include <unordered_map>
 #include <vector>
 
+#include "anisotropytensor.hpp"
 #include "dmitensor.hpp"
 #include "field.hpp"
 #include "gpubuffer.hpp"
@@ -100,6 +101,8 @@ class Ferromagnet : public Magnet {
   curandGenerator_t randomGenerator;
 
   DmiTensor dmiTensor;
+
+  AnisotropyTensor anisotropyTensor;
 
   // Magnetoelasticity
   Parameter B1;       // First magnetoelastic coupling constant
