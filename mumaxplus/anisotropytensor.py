@@ -1,5 +1,7 @@
 """AnisotropyTensor implementation."""
 
+import numpy as _np
+
 from .parameter import Parameter
 
 
@@ -78,6 +80,58 @@ class AnisotropyTensor:
         self.xy = 0.0
         self.xz = 0.0
         self.yz = 0.0
+
+    def set_uniaxial(self, ku1, anisU):
+        """Set uniaxial ansiotropy in the anisotropy tensor. This function will first
+        make the anisotropy tensor zero and then add the uniaxial anisotropy.
+
+        Parameters
+        ----------
+        ku1
+            The uniaxial anisotropy strength
+        anisU
+            The uniaxial anisotropy direction
+        """
+        self.make_zero()
+        if isinstance(anisU, _np.ndarray) and anisU.shape != (3,):
+            self.xx.set(ku1 * anisU[0:1] * anisU[0:1])
+            self.yy.set(ku1 * anisU[1:2] * anisU[1:2])
+            self.zz.set(ku1 * anisU[2:3] * anisU[2:3])
+            self.xy.set(ku1 * anisU[0:1] * anisU[1:2])
+            self.xz.set(ku1 * anisU[0:1] * anisU[2:3])
+            self.yz.set(ku1 * anisU[1:2] * anisU[2:3])
+        else:
+            self.xx.set(ku1 * anisU[0] * anisU[0])
+            self.yy.set(ku1 * anisU[1] * anisU[1])
+            self.zz.set(ku1 * anisU[2] * anisU[2])
+            self.xy.set(ku1 * anisU[0] * anisU[1])
+            self.xz.set(ku1 * anisU[0] * anisU[2])
+            self.yz.set(ku1 * anisU[1] * anisU[2])
+
+    def add_uniaxial(self, ku1, anisU):
+        """Add an additional uniaxial ansiotropy to the anisotropy tensor.
+
+        Parameters
+        ----------
+        ku1
+            The uniaxial anisotropy strength
+        anisU
+            The uniaxial anisotropy direction
+        """
+        if isinstance(anisU, _np.ndarray) and anisU.shape != (3,):
+            self.xx.set(self.xx.eval() + ku1 * anisU[0:1] * anisU[0:1])
+            self.yy.set(self.yy.eval() + ku1 * anisU[1:2] * anisU[1:2])
+            self.zz.set(self.zz.eval() + ku1 * anisU[2:3] * anisU[2:3])
+            self.xy.set(self.xy.eval() + ku1 * anisU[0:1] * anisU[1:2])
+            self.xz.set(self.xz.eval() + ku1 * anisU[0:1] * anisU[2:3])
+            self.yz.set(self.yz.eval() + ku1 * anisU[1:2] * anisU[2:3])
+        else:
+            self.xx.set(self.xx.eval() + ku1 * anisU[0] * anisU[0])
+            self.yy.set(self.yy.eval() + ku1 * anisU[1] * anisU[1])
+            self.zz.set(self.zz.eval() + ku1 * anisU[2] * anisU[2])
+            self.xy.set(self.xy.eval() + ku1 * anisU[0] * anisU[1])
+            self.xz.set(self.xz.eval() + ku1 * anisU[0] * anisU[2])
+            self.yz.set(self.yz.eval() + ku1 * anisU[1] * anisU[2])
 
     @property
     def xx(self) -> Parameter:

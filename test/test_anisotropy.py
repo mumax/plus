@@ -195,3 +195,58 @@ class TestTensorAnisotropy:
         result_tensor = self.magnet.anisotropy_field.eval()
 
         assert max_relative_error(result_tensor, result_ku1) < RTOL
+
+    def test_anisotropy_field_uniaxial_set(self):
+        ku1 = 4.1e6
+        rng = np.random.default_rng(1234)  # fixed seed, reproducible
+        n = rng.normal(size=3)
+        n /= np.linalg.norm(n)  # unit vector
+
+        # reference: built-in uniaxial anisotropy
+        self.magnet.ku1 = ku1
+        self.magnet.anisU = tuple(n)
+        result_ku1 = self.magnet.anisotropy_field.eval()
+
+        # same thing through the tensor: K = ku1 * n n^T
+        self.magnet.ku1 = 0
+        self.magnet.anisotropy_tensor.set_uniaxial(ku1, n)
+        result_tensor = self.magnet.anisotropy_field.eval()
+
+        assert max_relative_error(result_tensor, result_ku1) < RTOL
+
+    def test_anisotropy_field_uniaxial_add(self):
+        ku1 = 4.1e6
+        rng = np.random.default_rng(1234)  # fixed seed, reproducible
+        n = rng.normal(size=3)
+        n /= np.linalg.norm(n)  # unit vector
+        K = rng.normal(loc=4.1e6, scale=0.1 * 4.1e6, size=6)
+
+        self.magnet.anisotropy_tensor.xx = K[0]
+        self.magnet.anisotropy_tensor.yy = K[1]
+        self.magnet.anisotropy_tensor.zz = K[2]
+        self.magnet.anisotropy_tensor.xy = K[3]
+        self.magnet.anisotropy_tensor.xz = K[4]
+        self.magnet.anisotropy_tensor.yz = K[5]
+
+        self.magnet.anisotropy_tensor.add_uniaxial(ku1, n)
+
+        xx = K[0] + ku1 * n[0] * n[0]
+        yy = K[1] + ku1 * n[1] * n[1]
+        zz = K[2] + ku1 * n[2] * n[2]
+        xy = K[3] + ku1 * n[0] * n[1]
+        xz = K[4] + ku1 * n[0] * n[2]
+        yz = K[5] + ku1 * n[1] * n[2]
+
+        xx_result = self.magnet.anisotropy_tensor.xx.average()
+        yy_result = self.magnet.anisotropy_tensor.yy.average()
+        zz_result = self.magnet.anisotropy_tensor.zz.average()
+        xy_result = self.magnet.anisotropy_tensor.xy.average()
+        xz_result = self.magnet.anisotropy_tensor.xz.average()
+        yz_result = self.magnet.anisotropy_tensor.yz.average()
+
+        assert (xx_result - xx) / xx < RTOL
+        assert (yy_result - yy) / yy < RTOL
+        assert (zz_result - zz) / zz < RTOL
+        assert (xy_result - xy) / xy < RTOL
+        assert (xz_result - xz) / xz < RTOL
+        assert (yz_result - yz) / yz < RTOL
