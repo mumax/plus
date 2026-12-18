@@ -339,7 +339,7 @@ Field evalAnisotropyEnergyDensity(const Ferromagnet* magnet) {
 }
 
 real evalAnisotropyEnergy(const Ferromagnet* magnet) {
-  if (unianisotropyAssuredZero(magnet) && cubicanisotropyAssuredZero(magnet))
+  if (anisotropyAssuredZero(magnet))
     return 0;
 
   real edens = anisotropyEnergyDensityQuantity(magnet).average()[0];
