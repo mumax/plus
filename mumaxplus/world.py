@@ -380,6 +380,9 @@ class World:
         ----
         The domain wall should be centered already for this function to work properly.
 
+        The stray field of the magnetic charges at the edges of the simulation window
+        can be compensated with :func:`mumaxplus.util.surface_charge_compensation`.
+
         Parameters
         ----------
         comp : int

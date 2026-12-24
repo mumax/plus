@@ -15,3 +15,4 @@ util
    show
    voronoi
    mfm
+   surfacecharge

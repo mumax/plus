@@ -23,6 +23,7 @@ from .show import (
     show_magnet_geometry,
     show_regions,
 )
+from .surfacecharge import surface_charge_compensation
 from .voronoi import VoronoiTessellator
 
 __all__ = [
@@ -64,4 +65,5 @@ __all__ = [
     # misc
     "VoronoiTessellator",
     "MFM",
+    "surface_charge_compensation",
 ]
