@@ -15,3 +15,4 @@ Here we show some example Python scripts to run mumax⁺ simulations.
    examples/voronoi
    examples/Bloch_wall_altermagnet
    examples/moving_window
+   examples/surface_charge
