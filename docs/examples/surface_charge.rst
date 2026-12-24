@@ -13,6 +13,5 @@ closest end. This does not happen when the field of these charges is compensated
   :language: python
   :lines: 8-
 
-.. image:: ../images/surface_charge.png
-   :align: center
-   :width: 600px
+Without the compensation, the domain wall moves about 60 nm towards the left end and the
+magnetization tilts at both ends. With the compensation, the domain wall stays in place.
